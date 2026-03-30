@@ -1,0 +1,2853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oil & Gas Value Chain Dashboard — Hormuz Thesis</title>
+    <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&f[]=cabinet-grotesk@700,800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+    <style>
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #21262d;
+            --border-primary: #30363d;
+            --border-secondary: #21262d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-tertiary: #6e7681;
+            --accent-gold: #f0b429;
+            --accent-green: #3fb950;
+            --accent-red: #f85149;
+            --accent-blue: #58a6ff;
+            --accent-teal: #2dd4bf;
+            --accent-amber: #d29922;
+            --accent-purple: #bc8cff;
+            --oil-crude: #c47a1a;
+            --gas-blue: #4ecdc4;
+            --upstream: #f0b429;
+            --midstream: #58a6ff;
+            --downstream: #2dd4bf;
+            --ofs-orange: #ff6b35;
+            --card-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.2);
+            --card-hover: 0 4px 12px rgba(0,0,0,0.4);
+            --nav-height: 56px;
+            --transition: 0.2s ease;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'General Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* NAV */
+        .nav {
+            position: sticky; top: 0; z-index: 100;
+            display: flex; align-items: center; gap: 4px;
+            padding: 0 24px; height: var(--nav-height);
+            background: rgba(13,17,23,0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-primary);
+            overflow-x: auto;
+        }
+        .nav-logo {
+            display: flex; align-items: center; gap: 10px;
+            margin-right: 16px; white-space: nowrap;
+        }
+        .nav-logo svg { width: 28px; height: 28px; fill: var(--accent-gold); }
+        .nav-logo span {
+            font-family: 'Cabinet Grotesk', sans-serif;
+            font-weight: 800; font-size: 15px; letter-spacing: 1.5px;
+            color: var(--text-primary);
+        }
+        .nav-tab {
+            padding: 8px 14px; border-radius: 6px;
+            font-size: 13px; font-weight: 500;
+            color: var(--text-secondary);
+            cursor: pointer; white-space: nowrap;
+            transition: all var(--transition);
+            border: 1px solid transparent;
+        }
+        .nav-tab:hover { color: var(--text-primary); background: var(--bg-tertiary); }
+        .nav-tab.active {
+            color: var(--accent-gold); background: rgba(240,180,41,0.1);
+            border-color: rgba(240,180,41,0.3);
+        }
+        /* SECTIONS */
+        .section {
+            display: none; padding: 32px 24px 64px;
+            max-width: 1400px; margin: 0 auto;
+            animation: fadeIn 0.3s ease;
+        }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .section-title {
+            font-family: 'Cabinet Grotesk', sans-serif;
+            font-size: 28px; font-weight: 800;
+            margin-bottom: 8px; color: var(--text-primary);
+        }
+        .section-subtitle {
+            font-size: 15px; color: var(--text-secondary);
+            margin-bottom: 32px; max-width: 800px;
+        }
+        .subsection { margin-bottom: 40px; }
+        .subsection-title {
+            font-family: 'Cabinet Grotesk', sans-serif;
+            font-size: 20px; font-weight: 700;
+            margin-bottom: 16px; color: var(--text-primary);
+            display: flex; align-items: center; gap: 8px;
+        }
+        .subsection-title .tag {
+            font-family: 'General Sans', sans-serif;
+            font-size: 11px; font-weight: 600;
+            padding: 2px 8px; border-radius: 4px;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .tag-gold { background: rgba(240,180,41,0.15); color: var(--accent-gold); }
+        .tag-red { background: rgba(248,81,73,0.15); color: var(--accent-red); }
+        .tag-green { background: rgba(63,185,80,0.15); color: var(--accent-green); }
+        .tag-blue { background: rgba(88,166,255,0.15); color: var(--accent-blue); }
+        .tag-teal { background: rgba(45,212,191,0.15); color: var(--accent-teal); }
+        /* GRID */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+        .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+        /* CARDS */
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; padding: 20px;
+            transition: all var(--transition);
+        }
+        .card:hover { box-shadow: var(--card-hover); }
+        .card-title {
+            font-size: 14px; font-weight: 600;
+            color: var(--text-primary); margin-bottom: 8px;
+        }
+        .card-value {
+            font-family: 'Cabinet Grotesk', sans-serif;
+            font-size: 28px; font-weight: 800;
+        }
+        .card-label {
+            font-size: 12px; color: var(--text-secondary);
+            margin-top: 4px;
+        }
+        .card-text { font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+        /* METRIC CARD */
+        .metric-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; padding: 16px;
+        }
+        .metric-card .metric-label { font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+        .metric-card .metric-value { font-family: 'Cabinet Grotesk', sans-serif; font-size: 24px; font-weight: 800; }
+        .metric-card .metric-sub { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
+        /* TABLES */
+        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .data-table th {
+            text-align: left; padding: 10px 12px;
+            font-size: 11px; font-weight: 600;
+            text-transform: uppercase; letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            border-bottom: 2px solid var(--border-primary);
+            cursor: pointer; white-space: nowrap;
+            user-select: none;
+        }
+        .data-table th:hover { color: var(--accent-gold); }
+        .data-table th.sort-asc::after { content: ' ▲'; font-size: 9px; }
+        .data-table th.sort-desc::after { content: ' ▼'; font-size: 9px; }
+        .data-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border-secondary);
+            color: var(--text-primary);
+        }
+        .data-table tr:hover { background: rgba(240,180,41,0.04); }
+        /* CHART CONTAINER */
+        .chart-container {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; padding: 20px;
+            position: relative;
+        }
+        .chart-container canvas { max-height: 400px; }
+        .chart-label {
+            font-size: 12px; font-weight: 600;
+            color: var(--text-secondary); margin-bottom: 12px;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        /* MAP */
+        .map-container {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; padding: 20px;
+            position: relative; overflow: hidden;
+        }
+        .map-container svg { width: 100%; height: 100%; }
+        .map-tooltip {
+            position: absolute; pointer-events: none;
+            background: rgba(22,27,34,0.95);
+            border: 1px solid var(--border-primary);
+            border-radius: 6px; padding: 10px 14px;
+            font-size: 12px; color: var(--text-primary);
+            opacity: 0; transition: opacity 0.15s;
+            z-index: 10; max-width: 280px;
+        }
+        .map-tooltip.visible { opacity: 1; }
+        /* TIMELINE */
+        .timeline { position: relative; padding-left: 28px; }
+        .timeline::before {
+            content: ''; position: absolute; left: 8px; top: 0; bottom: 0;
+            width: 2px; background: var(--border-primary);
+        }
+        .timeline-item { position: relative; margin-bottom: 24px; }
+        .timeline-item::before {
+            content: ''; position: absolute; left: -24px; top: 6px;
+            width: 12px; height: 12px; border-radius: 50%;
+            background: var(--accent-gold); border: 2px solid var(--bg-primary);
+        }
+        .timeline-item.critical::before { background: var(--accent-red); }
+        .timeline-date { font-size: 12px; font-weight: 600; color: var(--accent-gold); margin-bottom: 2px; }
+        .timeline-item.critical .timeline-date { color: var(--accent-red); }
+        .timeline-text { font-size: 13px; color: var(--text-secondary); }
+        /* FLOW DIAGRAM */
+        .flow-diagram {
+            display: flex; align-items: center; gap: 0;
+            overflow-x: auto; padding: 10px 0;
+        }
+        .flow-step {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; padding: 14px 18px;
+            min-width: 140px; text-align: center;
+            flex-shrink: 0;
+        }
+        .flow-step .step-num { font-size: 11px; font-weight: 700; color: var(--accent-gold); margin-bottom: 4px; }
+        .flow-step .step-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+        .flow-step .step-detail { font-size: 11px; color: var(--text-secondary); margin-top: 4px; }
+        .flow-arrow {
+            font-size: 20px; color: var(--text-tertiary);
+            padding: 0 6px; flex-shrink: 0;
+        }
+        /* VALUE CHAIN */
+        .value-chain { display: flex; gap: 16px; }
+        .value-chain-segment {
+            flex: 1; border-radius: 8px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            overflow: hidden;
+        }
+        .value-chain-segment .segment-header {
+            padding: 14px 18px; font-size: 14px; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .value-chain-segment .segment-items { padding: 14px 18px; }
+        .value-chain-segment .segment-item {
+            font-size: 13px; color: var(--text-secondary);
+            padding: 6px 0; border-bottom: 1px solid var(--border-secondary);
+        }
+        .value-chain-segment .segment-item:last-child { border-bottom: none; }
+        .segment-upstream .segment-header { border-top: 3px solid var(--upstream); color: var(--upstream); }
+        .segment-midstream .segment-header { border-top: 3px solid var(--midstream); color: var(--midstream); }
+        .segment-downstream .segment-header { border-top: 3px solid var(--downstream); color: var(--downstream); }
+        /* SPECTRUM */
+        .spectrum-container { display: flex; gap: 8px; margin-bottom: 16px; }
+        .spectrum-item {
+            flex: 1; border-radius: 8px; padding: 16px;
+            border: 1px solid var(--border-primary);
+            text-align: center;
+        }
+        .spectrum-item .spec-grade { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+        .spectrum-item .spec-detail { font-size: 11px; color: var(--text-secondary); }
+        .spectrum-bar {
+            height: 8px; border-radius: 4px; margin-top: 8px;
+            background: linear-gradient(to right, #f0b429, #c47a1a, #8a6d3b, #5a4530, #2a2a2a);
+        }
+        .spectrum-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-tertiary); margin-top: 4px; }
+        /* GAUGE */
+        .gauge-container {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; padding: 20px; text-align: center;
+        }
+        .gauge-bar-bg {
+            width: 100%; height: 12px; background: var(--bg-tertiary);
+            border-radius: 6px; overflow: hidden; margin: 12px 0 8px;
+        }
+        .gauge-bar-fill { height: 100%; border-radius: 6px; transition: width 0.8s ease; }
+        .gauge-label { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+        .gauge-value { font-family: 'Cabinet Grotesk', sans-serif; font-size: 24px; font-weight: 800; margin-top: 4px; }
+        .gauge-sub { font-size: 11px; color: var(--text-secondary); }
+        /* CHOKEPOINT */
+        .chokepoint-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; padding: 18px;
+            border-left: 4px solid var(--text-tertiary);
+        }
+        .chokepoint-card.critical { border-left-color: var(--accent-red); }
+        .chokepoint-card.elevated { border-left-color: var(--accent-amber); }
+        .chokepoint-card .cp-name { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+        .chokepoint-card .cp-level { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+        .chokepoint-card .cp-detail { font-size: 12px; color: var(--text-secondary); }
+        /* SCENARIO CARDS */
+        .scenario-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; padding: 20px;
+        }
+        .scenario-card.bear { border-top: 3px solid var(--accent-red); }
+        .scenario-card.base { border-top: 3px solid var(--accent-amber); }
+        .scenario-card.bull { border-top: 3px solid var(--accent-green); }
+        .scenario-card .sc-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+        .scenario-card .sc-item { font-size: 13px; color: var(--text-secondary); padding: 4px 0; }
+        /* TIER BADGES */
+        .tier-badge {
+            display: inline-block; padding: 2px 8px; border-radius: 4px;
+            font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .tier-short { background: rgba(63,185,80,0.15); color: var(--accent-green); }
+        .tier-medium { background: rgba(240,180,41,0.15); color: var(--accent-gold); }
+        .tier-long { background: rgba(88,166,255,0.15); color: var(--accent-blue); }
+        /* REGION CARD */
+        .region-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; overflow: hidden;
+            transition: all var(--transition);
+        }
+        .region-card:hover { box-shadow: var(--card-hover); transform: translateY(-2px); }
+        .region-header {
+            padding: 18px 20px; cursor: pointer;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .region-header .rh-left { display: flex; align-items: center; gap: 12px; }
+        .region-header .rh-name { font-size: 15px; font-weight: 700; }
+        .region-header .rh-type { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .region-header .rh-prod { font-size: 13px; color: var(--text-secondary); }
+        .region-header .rh-arrow { font-size: 16px; color: var(--text-tertiary); transition: transform 0.2s; }
+        .region-card.expanded .rh-arrow { transform: rotate(180deg); }
+        .region-body {
+            max-height: 0; overflow: hidden;
+            transition: max-height 0.3s ease;
+            padding: 0 20px;
+        }
+        .region-card.expanded .region-body {
+            max-height: 400px; padding: 0 20px 20px;
+        }
+        .region-body .rb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+        .region-body .rb-item-label { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.3px; }
+        .region-body .rb-item-value { font-size: 14px; font-weight: 600; }
+        .region-body .rb-text { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+        /* EXPANDABLE */
+        .expandable-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; overflow: hidden;
+            margin-bottom: 8px;
+        }
+        .expandable-header {
+            padding: 14px 18px; cursor: pointer;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .expandable-header:hover { background: var(--bg-tertiary); }
+        .expandable-body {
+            max-height: 0; overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+        .expandable-card.open .expandable-body {
+            max-height: 600px; padding: 0 18px 18px;
+        }
+        .expandable-card.open .exp-arrow { transform: rotate(180deg); }
+        .exp-arrow { font-size: 14px; color: var(--text-tertiary); transition: transform 0.2s; }
+        /* WATERFALL */
+        .waterfall { display: flex; flex-direction: column; gap: 6px; }
+        .wf-row { display: flex; align-items: center; gap: 12px; }
+        .wf-label { width: 200px; font-size: 13px; color: var(--text-secondary); text-align: right; flex-shrink: 0; }
+        .wf-bar-container { flex: 1; position: relative; height: 28px; }
+        .wf-bar {
+            position: absolute; height: 100%; border-radius: 4px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 11px; font-weight: 600; color: var(--bg-primary);
+            min-width: 40px;
+        }
+        .wf-bar.total { background: var(--accent-teal); }
+        .wf-bar.add { background: var(--accent-green); }
+        .wf-bar.remove { background: var(--accent-red); }
+        .wf-bar.subtotal { background: var(--accent-gold); }
+        .wf-value { width: 80px; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+        /* SEGMENT CARDS */
+        .segment-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; padding: 20px;
+        }
+        .segment-card .seg-market { font-family: 'Cabinet Grotesk', sans-serif; font-size: 22px; font-weight: 800; margin: 8px 0; }
+        .segment-card .seg-desc { font-size: 12px; color: var(--text-secondary); }
+        /* RISK CARD */
+        .risk-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; padding: 18px;
+        }
+        .risk-card .risk-level { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+        /* COMPARE GRID */
+        .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .compare-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px; padding: 20px;
+        }
+        .compare-card .cc-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+        .compare-card .cc-item { font-size: 13px; color: var(--text-secondary); padding: 4px 0; }
+        /* TRADE ROUTE ANIMATION */
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -20; }
+        }
+        .trade-route-animated {
+            stroke-dasharray: 8 4;
+            animation: dashFlow 1s linear infinite;
+        }
+        /* RESPONSIVE */
+        @media (max-width: 1024px) {
+            .grid-4 { grid-template-columns: repeat(2, 1fr); }
+            .grid-5 { grid-template-columns: repeat(3, 1fr); }
+            .spectrum-container { flex-wrap: wrap; }
+            .value-chain { flex-direction: column; }
+        }
+        @media (max-width: 768px) {
+            .grid-2, .grid-3 { grid-template-columns: 1fr; }
+            .grid-4 { grid-template-columns: 1fr; }
+            .nav { padding: 0 12px; }
+            .nav-tab { font-size: 12px; padding: 6px 10px; }
+            .section { padding: 20px 16px 48px; }
+            .section-title { font-size: 22px; }
+            .flow-diagram { flex-direction: column; align-items: stretch; }
+            .flow-arrow { transform: rotate(90deg); text-align: center; }
+            .compare-grid { grid-template-columns: 1fr; }
+        }
+        /* SCROLLBAR */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-primary); }
+        ::-webkit-scrollbar-thumb { background: var(--bg-tertiary); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--border-primary); }
+        /* MISC */
+        .source { font-size: 11px; color: var(--text-tertiary); margin-top: 8px; font-style: italic; }
+        .highlight { color: var(--accent-gold); font-weight: 600; }
+        .text-red { color: var(--accent-red); }
+        .text-green { color: var(--accent-green); }
+        .text-blue { color: var(--accent-blue); }
+        .text-teal { color: var(--accent-teal); }
+        .text-amber { color: var(--accent-amber); }
+        .text-muted { color: var(--text-secondary); }
+        .mb-12 { margin-bottom: 12px; }
+        .mb-20 { margin-bottom: 20px; }
+        .mb-32 { margin-bottom: 32px; }
+        .mt-12 { margin-top: 12px; }
+        .mt-20 { margin-top: 20px; }
+        .bold { font-weight: 600; }
+        .callout {
+            background: rgba(240,180,41,0.08);
+            border: 1px solid rgba(240,180,41,0.25);
+            border-radius: 8px; padding: 16px 20px;
+            font-size: 14px; color: var(--text-primary);
+        }
+        .callout-red {
+            background: rgba(248,81,73,0.08);
+            border-color: rgba(248,81,73,0.25);
+        }
+        .divider { border: none; border-top: 1px solid var(--border-primary); margin: 32px 0; }
+        a { color: var(--accent-blue); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .hormuz-score {
+            display: inline-block; padding: 2px 6px; border-radius: 4px;
+            font-size: 12px; font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+
+<!-- NAVIGATION -->
+<nav class="nav">
+    <div class="nav-logo">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10A15.3 15.3 0 0 1 12 2z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        <span>OIL & GAS DASHBOARD</span>
+    </div>
+    <div class="nav-tab active" data-tab="oilgas101">Oil & Gas 101</div>
+    <div class="nav-tab" data-tab="supply">Global Supply</div>
+    <div class="nav-tab" data-tab="demand">Demand & Trade</div>
+    <div class="nav-tab" data-tab="hormuz">Hormuz Thesis</div>
+    <div class="nav-tab" data-tab="regions">Beneficiary Regions</div>
+    <div class="nav-tab" data-tab="oilservices">Oil Services</div>
+    <div class="nav-tab" data-tab="supercycle">Super-Cycle</div>
+    <div class="nav-tab" data-tab="framework">Investment Framework</div>
+    <div class="nav-tab" style="color: var(--accent-purple); border: 1px solid rgba(188,140,255,0.3);" data-tab="viridien">⬡ Viridien Deep-Dive</div>
+</nav>
+
+<!-- ==================== TAB 1: OIL & GAS 101 ==================== -->
+<div class="section active" id="oilgas101">
+    <h1 class="section-title">Oil & Gas 101</h1>
+    <p class="section-subtitle">Understanding the world's most critical energy commodities from first principles — what they are, how they're extracted, processed, and delivered.</p>
+
+    <!-- CRUDE OIL GRADES -->
+    <div class="subsection">
+        <h2 class="subsection-title">What Is Crude Oil? <span class="tag tag-gold">The Grade Spectrum</span></h2>
+        <p class="card-text mb-20">Crude oil is a naturally occurring fossil fuel formed over millions of years from ancient marine organisms buried under sedimentary rock. It varies widely in quality — measured by <span class="highlight">API gravity</span> (density) and <span class="highlight">sulfur content</span> (sweet vs sour). Lighter, sweeter crudes are easier and cheaper to refine into high-value products like gasoline and jet fuel.</p>
+        <div class="spectrum-container">
+            <div class="spectrum-item" style="background: rgba(240,180,41,0.08); border-color: rgba(240,180,41,0.3);">
+                <div class="spec-grade" style="color: var(--accent-gold);">Light Sweet</div>
+                <div class="spec-detail">API 35-45° · Sulfur &lt;0.5%</div>
+                <div class="spec-detail" style="margin-top:4px;">WTI, Brent, Bonny Light</div>
+                <div class="spec-detail" style="color:var(--accent-green); margin-top:4px;">Easiest to refine</div>
+            </div>
+            <div class="spectrum-item" style="background: rgba(196,122,26,0.08); border-color: rgba(196,122,26,0.3);">
+                <div class="spec-grade" style="color: var(--oil-crude);">Light Sour</div>
+                <div class="spec-detail">API 30-40° · Sulfur 0.5-1.5%</div>
+                <div class="spec-detail" style="margin-top:4px;">Arab Light, Kuwait Export</div>
+                <div class="spec-detail" style="color:var(--accent-amber); margin-top:4px;">Moderate complexity</div>
+            </div>
+            <div class="spectrum-item" style="background: rgba(90,69,48,0.15); border-color: rgba(90,69,48,0.5);">
+                <div class="spec-grade" style="color: #8a6d3b;">Medium Sour</div>
+                <div class="spec-detail">API 25-35° · Sulfur 1-2%</div>
+                <div class="spec-detail" style="margin-top:4px;">Dubai/Oman, Basrah Medium</div>
+                <div class="spec-detail" style="color:var(--accent-amber); margin-top:4px;">Needs hydrotreating</div>
+            </div>
+            <div class="spectrum-item" style="background: rgba(58,58,58,0.2); border-color: rgba(58,58,58,0.5);">
+                <div class="spec-grade" style="color: var(--text-secondary);">Heavy Sour</div>
+                <div class="spec-detail">API 15-25° · Sulfur &gt;2%</div>
+                <div class="spec-detail" style="margin-top:4px;">Maya, Basrah Heavy, Oriente</div>
+                <div class="spec-detail" style="color:var(--accent-red); margin-top:4px;">Complex refining</div>
+            </div>
+            <div class="spectrum-item" style="background: rgba(26,26,26,0.3); border-color: rgba(42,42,42,0.5);">
+                <div class="spec-grade" style="color: var(--text-tertiary);">Bitumen</div>
+                <div class="spec-detail">API &lt;15° · Sulfur &gt;3%</div>
+                <div class="spec-detail" style="margin-top:4px;">Canadian WCS, Venezuelan</div>
+                <div class="spec-detail" style="color:var(--accent-red); margin-top:4px;">Must be upgraded</div>
+            </div>
+        </div>
+        <div class="spectrum-bar"></div>
+        <div class="spectrum-labels"><span>Light / Sweet → Easiest to refine</span><span>Heavy / Sour → Most complex</span></div>
+    </div>
+
+    <!-- NATURAL GAS -->
+    <div class="subsection">
+        <h2 class="subsection-title">What Is Natural Gas? <span class="tag tag-teal">Pipeline · LNG · NGL</span></h2>
+        <p class="card-text mb-20">Natural gas is a hydrocarbon gas mixture primarily composed of methane (CH₄). It can be transported via pipeline or cooled to -162°C and shipped as <span class="highlight">Liquefied Natural Gas (LNG)</span>. Gas also contains heavier hydrocarbons called <span class="highlight">Natural Gas Liquids (NGLs)</span> that are separated for petrochemical use.</p>
+        <div class="compare-grid mb-20">
+            <div class="compare-card">
+                <div class="cc-title" style="color: var(--accent-blue);">Pipeline Gas</div>
+                <div class="cc-item">Transported via fixed pipeline networks</div>
+                <div class="cc-item">Cheaper per unit but geographically constrained</div>
+                <div class="cc-item">Dominant in US, Europe, Russia</div>
+                <div class="cc-item">Benchmarks: Henry Hub (US), TTF (Europe), JKM (Asia)</div>
+                <div class="cc-item">Priced in $/MMBtu — currently Henry Hub ~$3.50, TTF ~$13</div>
+            </div>
+            <div class="compare-card" style="border-top: 2px solid var(--gas-blue);">
+                <div class="cc-title" style="color: var(--gas-blue);">Liquefied Natural Gas (LNG)</div>
+                <div class="cc-item">Cooled to -162°C, shrinks volume 600x for shipping</div>
+                <div class="cc-item">Flexible global trade — ships go where the price is highest</div>
+                <div class="cc-item">Major exporters: Qatar, Australia, US, Russia</div>
+                <div class="cc-item">Major importers: Japan, China, South Korea, Europe</div>
+                <div class="cc-item">JKM spot at ~$25/MMBtu — 85% above coal switching threshold</div>
+            </div>
+        </div>
+        <div class="grid-3">
+            <div class="card">
+                <div class="card-title" style="color: var(--accent-teal);">Ethane (C₂)</div>
+                <div class="card-text">Primary petrochemical feedstock. Cracked to produce ethylene — the world's most produced chemical. Key to plastics industry.</div>
+            </div>
+            <div class="card">
+                <div class="card-title" style="color: var(--accent-teal);">Propane (C₃)</div>
+                <div class="card-text">Used as heating fuel (LPG), petrochemical feedstock. Exported globally. Major Middle East revenue source.</div>
+            </div>
+            <div class="card">
+                <div class="card-title" style="color: var(--accent-teal);">Butane (C₄)</div>
+                <div class="card-text">Blended into gasoline, used in lighters, and as petrochemical feedstock. Also a key component of LPG.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VALUE CHAIN -->
+    <div class="subsection">
+        <h2 class="subsection-title">The Value Chain <span class="tag tag-gold">How Oil & Gas Reaches You</span></h2>
+        <p class="card-text mb-20">The oil and gas industry is divided into three major segments. Understanding where value is created — and where bottlenecks exist — is key to identifying investment opportunities when infrastructure is disrupted.</p>
+        <div class="value-chain">
+            <div class="value-chain-segment segment-upstream">
+                <div class="segment-header">Upstream</div>
+                <div class="segment-items">
+                    <div class="segment-item"><strong>Exploration</strong> — Seismic surveys, geological analysis to find reserves</div>
+                    <div class="segment-item"><strong>Drilling</strong> — Onshore rigs, offshore platforms, horizontal/directional wells</div>
+                    <div class="segment-item"><strong>Production</strong> — Extracting crude oil and natural gas from reservoirs</div>
+                    <div class="segment-item"><strong>Key players</strong> — IOCs (ExxonMobil, Shell, BP), NOCs (Saudi Aramco, ADNOC, Petrobras)</div>
+                    <div class="segment-item" style="color: var(--accent-gold);">This is where OFS companies operate — $370B+ global addressable market</div>
+                </div>
+            </div>
+            <div class="value-chain-segment segment-midstream">
+                <div class="segment-header">Midstream</div>
+                <div class="segment-items">
+                    <div class="segment-item"><strong>Pipelines</strong> — Onshore/offshore transport of crude, gas, and products</div>
+                    <div class="segment-item"><strong>Tankers</strong> — VLCCs, Suezmax, Aframax for seaborne crude transport</div>
+                    <div class="segment-item"><strong>Storage</strong> — Strategic reserves (SPR), commercial tanks, floating storage</div>
+                    <div class="segment-item"><strong>LNG Terminals</strong> — Liquefaction (export) and regasification (import)</div>
+                    <div class="segment-item" style="color: var(--accent-blue);">Most vulnerable to Hormuz disruption — chokepoint dependency</div>
+                </div>
+            </div>
+            <div class="value-chain-segment segment-downstream">
+                <div class="segment-header">Downstream</div>
+                <div class="segment-items">
+                    <div class="segment-item"><strong>Refining</strong> — Converting crude to gasoline, diesel, jet fuel, fuel oil</div>
+                    <div class="segment-item"><strong>Petrochemicals</strong> — Ethylene, propylene, aromatics for plastics, chemicals</div>
+                    <div class="segment-item"><strong>Distribution</strong> — Retail stations, industrial supply, exports</div>
+                    <div class="segment-item"><strong>Key players</strong> — Valero, Reliance, SABIC, downstream arms of IOCs</div>
+                    <div class="segment-item" style="color: var(--accent-teal);">Margin expansion when crude falls; margin compression when crude spikes</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- KEY METRICS -->
+    <div class="subsection">
+        <h2 class="subsection-title">Key Industry Metrics <span class="tag tag-red">Structural Underinvestment</span></h2>
+        <div class="grid-4">
+            <div class="metric-card">
+                <div class="metric-label">Breakeven Range</div>
+                <div class="metric-value" style="color: var(--accent-gold);">$10-80<span style="font-size:14px;">/bbl</span></div>
+                <div class="metric-sub">Saudi onshore $10 → Ultra-deepwater $80</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Oil Depletion Rate</div>
+                <div class="metric-value" style="color: var(--accent-red);">5.7%</div>
+                <div class="metric-sub">Up from 4.8% in 1990 — rising steadily</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Gas Depletion Rate</div>
+                <div class="metric-value" style="color: var(--accent-red);">6.8%</div>
+                <div class="metric-sub">Up from 6.0% in 1990 — accelerating</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">E&P Capex Profile</div>
+                <div class="metric-value" style="color: var(--accent-amber);">90%</div>
+                <div class="metric-sub">Maintenance capex — exploration at 12-year lows</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BENCHMARKS -->
+    <div class="subsection">
+        <h2 class="subsection-title">Oil Pricing Benchmarks <span class="tag tag-gold">March 2026</span></h2>
+        <div class="grid-3">
+            <div class="card" style="border-top: 3px solid var(--accent-gold);">
+                <div class="card-title" style="color: var(--accent-gold);">WTI (West Texas Intermediate)</div>
+                <div class="card-value" style="color: var(--accent-gold);">~$100</div>
+                <div class="card-label">US benchmark · Cushing, Oklahoma delivery</div>
+                <div class="card-text mt-12">Light sweet crude (API 39.6°, 0.24% sulfur). The primary US pricing reference, reflecting North American supply/demand. Historically trades at a discount to Brent due to inland delivery point.</div>
+            </div>
+            <div class="card" style="border-top: 3px solid var(--accent-teal);">
+                <div class="card-title" style="color: var(--accent-teal);">Brent Crude</div>
+                <div class="card-value" style="color: var(--accent-teal);">~$103</div>
+                <div class="card-label">Global benchmark · North Sea / ICE Futures</div>
+                <div class="card-text mt-12">Light sweet crude (API 38.3°, 0.37% sulfur). Prices roughly two-thirds of globally traded crude. Seaborne delivery makes it the international reference price.</div>
+            </div>
+            <div class="card" style="border-top: 3px solid var(--accent-blue);">
+                <div class="card-title" style="color: var(--accent-blue);">Dubai / Oman</div>
+                <div class="card-value" style="color: var(--accent-blue);">~$98</div>
+                <div class="card-label">Asian benchmark · ME sour crude reference</div>
+                <div class="card-text mt-12">Medium sour crude (API 31°, 2% sulfur). The benchmark for Middle East crude exports to Asia. Currently under extreme stress due to Hormuz transit risks.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="callout">
+        <strong>Why this matters:</strong> A decade of capital starvation — 90% of E&P capex going to maintenance, exploration at 12-year lows — has left the global energy system structurally fragile. When a real conflict exposes how irreplaceable this physical infrastructure is, the investment implications are enormous. The rest of this dashboard maps those implications.
+    </div>
+</div>
+
+<!-- ==================== TAB 2: GLOBAL SUPPLY ==================== -->
+<div class="section" id="supply">
+    <h1 class="section-title">Global Supply</h1>
+    <p class="section-subtitle">Who produces the world's oil and gas, at what cost, and where reserves sit — the foundation for understanding supply vulnerability and alternative buildup opportunities.</p>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Global Oil Production Map <span class="tag tag-gold">~102 mb/d</span></h2>
+        <div class="map-container" style="height: 420px;">
+            <div id="supplyMap"></div>
+            <div class="map-tooltip" id="supplyTooltip"></div>
+        </div>
+        <div class="source">Circle size = production volume. Red = Hormuz-exposed, Amber = elevated risk, Blue = low risk, Green = high-growth frontier. Source: EIA, IEA, Bernstein estimates.</div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Top Producers & Reserve Data</h2>
+        <div class="grid-2">
+            <div class="chart-container">
+                <div class="chart-label">Top 15 Oil Producers (mb/d, 2025)</div>
+                <canvas id="producersChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <div class="chart-label">OPEC vs Non-OPEC Production Share</div>
+                <canvas id="opecChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Global Cost Curve <span class="tag tag-red">Where the marginal barrel comes from</span></h2>
+        <div class="chart-container">
+            <div class="chart-label">Breakeven Cost by Region ($/bbl) — Red line = current Brent ~$103</div>
+            <canvas id="costCurveChart"></canvas>
+        </div>
+        <p class="source">Source: Rystad Energy, Bernstein estimates. Breakeven includes full-cycle costs (finding + development + lifting + taxes).</p>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Reserve Concentration <span class="tag tag-amber">Who holds the cards</span></h2>
+        <div class="grid-5">
+            <div class="metric-card"><div class="metric-label">Venezuela</div><div class="metric-value" style="color:var(--text-secondary);">304B</div><div class="metric-sub">barrels · #1 but largely stranded</div></div>
+            <div class="metric-card"><div class="metric-label">Saudi Arabia</div><div class="metric-value" style="color:var(--accent-red);">267B</div><div class="metric-sub">barrels · lowest cost producer</div></div>
+            <div class="metric-card"><div class="metric-label">Canada</div><div class="metric-value" style="color:var(--accent-blue);">170B</div><div class="metric-sub">barrels · oil sands, secure</div></div>
+            <div class="metric-card"><div class="metric-label">Iran</div><div class="metric-value" style="color:var(--accent-red);">158B</div><div class="metric-sub">barrels · sanctioned + at war</div></div>
+            <div class="metric-card"><div class="metric-label">Iraq</div><div class="metric-value" style="color:var(--accent-red);">145B</div><div class="metric-sub">barrels · Hormuz-exposed</div></div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TAB 3: DEMAND & TRADE ==================== -->
+<div class="section" id="demand">
+    <h1 class="section-title">Demand & Trade Flows</h1>
+    <p class="section-subtitle">Where oil and gas goes, how it gets there, and which chokepoints control the world's energy arteries.</p>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Global Oil Consumption</h2>
+        <div class="grid-2">
+            <div class="chart-container">
+                <div class="chart-label">Top 10 Oil Consumers (mb/d, 2025)</div>
+                <canvas id="consumersChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <div class="chart-label">Oil Demand by Sector</div>
+                <canvas id="sectorChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Trade Flow Map <span class="tag tag-red">Hormuz routes in red</span></h2>
+        <div class="map-container" style="height: 420px;">
+            <div id="tradeFlowMap"></div>
+            <div class="map-tooltip" id="tradeTooltip"></div>
+        </div>
+        <div class="source">Red dashed = Hormuz-dependent routes. Blue = non-Hormuz oil. Teal = LNG. Arrow thickness ≈ volume.</div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Critical Chokepoints <span class="tag tag-red">Energy's Achilles Heels</span></h2>
+        <div class="grid-4">
+            <div class="chokepoint-card critical">
+                <div class="cp-name">Strait of Hormuz</div>
+                <div class="cp-level" style="color: var(--accent-red);">CRITICAL</div>
+                <div class="cp-detail"><strong>20.5 mb/d oil</strong> + 17% of global LNG transits daily</div>
+                <div class="cp-detail mt-12">Only 21 nautical miles wide at narrowest. No viable full bypass — Fujairah pipeline handles only 1.5 mb/d. If closed, removes ~20% of global oil supply.</div>
+            </div>
+            <div class="chokepoint-card elevated">
+                <div class="cp-name">Strait of Malacca</div>
+                <div class="cp-level" style="color: var(--accent-amber);">ELEVATED</div>
+                <div class="cp-detail"><strong>16 mb/d oil</strong> — gateway to East Asia</div>
+                <div class="cp-detail mt-12">Singapore/Malaysia/Indonesia corridor. Critical for China, Japan, South Korea oil imports. Piracy risk but no state-level threat currently.</div>
+            </div>
+            <div class="chokepoint-card elevated">
+                <div class="cp-name">Suez Canal / SUMED</div>
+                <div class="cp-level" style="color: var(--accent-amber);">ELEVATED</div>
+                <div class="cp-detail"><strong>5.5 mb/d oil</strong> + 8% global LNG</div>
+                <div class="cp-detail mt-12">Connects Mediterranean to Red Sea. SUMED pipeline provides partial bypass (2.5 mb/d). Houthi attacks have already disrupted traffic.</div>
+            </div>
+            <div class="chokepoint-card elevated">
+                <div class="cp-name">Bab el-Mandeb</div>
+                <div class="cp-level" style="color: var(--accent-amber);">ELEVATED</div>
+                <div class="cp-detail"><strong>6 mb/d oil</strong> — Red Sea gateway</div>
+                <div class="cp-detail mt-12">Yemen/Djibouti/Eritrea strait. Active Houthi threat zone. Vessels rerouting around Africa adds 10+ days transit and $1M+ per voyage.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">LNG Trade Flows <span class="tag tag-teal">The gas bridge</span></h2>
+        <div class="grid-2">
+            <div class="chart-container">
+                <div class="chart-label">Global LNG Exports by Country (Mtpa, 2025)</div>
+                <canvas id="lngExportChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <div class="chart-label">LNG Spot Prices ($/MMBtu)</div>
+                <canvas id="lngPriceChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TAB 4: HORMUZ THESIS ==================== -->
+<div class="section" id="hormuz">
+    <h1 class="section-title">The Hormuz Thesis</h1>
+    <p class="section-subtitle">How the Iran conflict is exposing the fragility of global energy infrastructure — and creating a $100-200B rebuild opportunity.</p>
+
+    <div class="callout callout-red mb-32">
+        <strong>"The wolf is here."</strong> — Bernstein, March 25, 2026. Oil as a political weapon: energy infrastructure is now being directly targeted. The Yom Kippur War lasted 19 days. The Iran conflict has already exceeded 25 days with no ceasefire in sight.
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Conflict Timeline <span class="tag tag-red">Escalation sequence</span></h2>
+        <div class="timeline">
+            <div class="timeline-item">
+                <div class="timeline-date">28 February 2026</div>
+                <div class="timeline-text">US/Israel launch coordinated air strikes on Iranian nuclear and military facilities</div>
+            </div>
+            <div class="timeline-item critical">
+                <div class="timeline-date">2 March 2026</div>
+                <div class="timeline-text">Iranian drone and missile strikes on Ras Laffan (Qatar) — world's largest LNG complex</div>
+            </div>
+            <div class="timeline-item critical">
+                <div class="timeline-date">4 March 2026</div>
+                <div class="timeline-text">QatarEnergy declares force majeure on all LNG deliveries from North Field</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-date">9 March 2026</div>
+                <div class="timeline-text">North Field East expansion (world's largest LNG project) delayed to 2027+</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-date">11 March 2026</div>
+                <div class="timeline-text">Shell and TotalEnergies receive force majeure notices on Qatar LNG supply contracts</div>
+            </div>
+            <div class="timeline-item critical">
+                <div class="timeline-date">18 March 2026</div>
+                <div class="timeline-text">Second strike on Ras Laffan — extensive damage to liquefaction trains and loading infrastructure</div>
+            </div>
+            <div class="timeline-item critical">
+                <div class="timeline-date">19 March 2026</div>
+                <div class="timeline-text">Assessment: 2 of 14 LNG trains + 1 GTL facility damaged. 12.8 Mtpa offline for 3-5 years minimum</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-date">25 March 2026</div>
+                <div class="timeline-text">Bernstein publishes "Unleashing the Wolf" — oil at ~$100, calls potential 1970s-style super-cycle</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Infrastructure Damage Assessment</h2>
+        <div class="grid-3">
+            <div class="risk-card" style="border-top: 3px solid var(--accent-red);">
+                <div class="risk-level" style="color: var(--accent-red);">CRITICAL</div>
+                <div class="card-title">Qatar LNG Complex</div>
+                <div class="card-text">12.8 Mtpa capacity offline. 2 of 14 trains + 1 GTL damaged. Ras Laffan is the world's single largest LNG export facility — irreplaceable in the short term. Rebuild timeline: 3-5 years minimum.</div>
+            </div>
+            <div class="risk-card" style="border-top: 3px solid var(--accent-red);">
+                <div class="risk-level" style="color: var(--accent-red);">CRITICAL</div>
+                <div class="card-title">Oil Transit Routes</div>
+                <div class="card-text">20.5 mb/d flows through Hormuz daily. Insurance rates for Gulf transits have spiked 10x. Some tanker operators refusing Gulf loadings. VLCC rates at multi-year highs.</div>
+            </div>
+            <div class="risk-card" style="border-top: 3px solid var(--accent-amber);">
+                <div class="risk-level" style="color: var(--accent-amber);">HIGH</div>
+                <div class="card-title">South Pars Gas Field</div>
+                <div class="card-text">Shared by Qatar and Iran. Attacks on South Pars infrastructure threaten the gas supply for both nations. Qatar's domestic gas supply is also at risk, not just exports.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Transmission Mechanism <span class="tag tag-gold">From conflict to super-cycle</span></h2>
+        <div class="flow-diagram">
+            <div class="flow-step" style="border-top: 3px solid var(--accent-red);">
+                <div class="step-num">1</div>
+                <div class="step-title">Conflict</div>
+                <div class="step-detail">Iran war, infrastructure strikes</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step" style="border-top: 3px solid var(--accent-red);">
+                <div class="step-num">2</div>
+                <div class="step-title">Supply Disruption</div>
+                <div class="step-detail">12.8 Mtpa LNG + oil transit</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step" style="border-top: 3px solid var(--accent-amber);">
+                <div class="step-num">3</div>
+                <div class="step-title">Price Spike</div>
+                <div class="step-detail">Oil ~$100+, LNG $25/MMBtu</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step" style="border-top: 3px solid var(--accent-gold);">
+                <div class="step-num">4</div>
+                <div class="step-title">Capex Response</div>
+                <div class="step-detail">US +10%, global E&P ramp</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step" style="border-top: 3px solid var(--accent-green);">
+                <div class="step-num">5</div>
+                <div class="step-title">OFS Demand Surge</div>
+                <div class="step-detail">Pricing power, backlog growth</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step" style="border-top: 3px solid var(--accent-green);">
+                <div class="step-num">6</div>
+                <div class="step-title">ME Reconstruction</div>
+                <div class="step-detail">$100-200B rebuild capex</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">$100-200B Rebuild Capex Universe</h2>
+        <div class="chart-container mb-20">
+            <div class="chart-label">Estimated Rebuild Capex by Category ($B)</div>
+            <canvas id="rebuildCapexChart"></canvas>
+        </div>
+        <div class="grid-4">
+            <div class="gauge-container">
+                <div class="gauge-label">LNG Plants</div>
+                <div class="gauge-value" style="color: var(--accent-red);">90%</div>
+                <div class="gauge-bar-bg"><div class="gauge-bar-fill" style="width:90%; background: var(--accent-red);"></div></div>
+                <div class="gauge-sub">Vulnerability level — Ras Laffan concentrated risk</div>
+            </div>
+            <div class="gauge-container">
+                <div class="gauge-label">Oil Terminals</div>
+                <div class="gauge-value" style="color: var(--accent-red);">75%</div>
+                <div class="gauge-bar-bg"><div class="gauge-bar-fill" style="width:75%; background: var(--accent-red);"></div></div>
+                <div class="gauge-sub">Vulnerability level — coastal exposure</div>
+            </div>
+            <div class="gauge-container">
+                <div class="gauge-label">Pipeline Networks</div>
+                <div class="gauge-value" style="color: var(--accent-amber);">60%</div>
+                <div class="gauge-bar-bg"><div class="gauge-bar-fill" style="width:60%; background: var(--accent-amber);"></div></div>
+                <div class="gauge-sub">Vulnerability level — distributed but aging</div>
+            </div>
+            <div class="gauge-container">
+                <div class="gauge-label">Refineries</div>
+                <div class="gauge-value" style="color: var(--accent-amber);">40%</div>
+                <div class="gauge-bar-bg"><div class="gauge-bar-fill" style="width:40%; background: var(--accent-amber);"></div></div>
+                <div class="gauge-sub">Vulnerability level — inland, harder to strike</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="callout">
+        <strong>The Hormuz Bypass problem:</strong> The Fujairah pipeline (Abu Dhabi-Fujairah) handles only 1.5 mb/d — a fraction of the 20.5 mb/d transiting Hormuz daily. A full bypass would require $100-200B in new pipeline, terminal, and storage infrastructure. This is the investable universe.
+    </div>
+</div>
+
+<!-- ==================== TAB 5: BENEFICIARY REGIONS ==================== -->
+<div class="section" id="regions">
+    <h1 class="section-title">Beneficiary Regions</h1>
+    <p class="section-subtitle">The Hormuz thesis creates two parallel investment waves: Middle East reconstruction AND alternative supply buildup as countries prioritize energy security over cost efficiency.</p>
+
+    <div class="callout mb-32">
+        <strong>Structural shift: Energy Security > Cost.</strong> Countries are now prioritizing: (1) domestic energy production, (2) diversification of supply sources, (3) resilience over efficiency. This redirects capital to regions previously considered "too expensive" or "too risky."
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">The Buildup — 8 Key Regions <span class="tag tag-green">Click to expand</span></h2>
+        <div class="grid-2" id="regionCards"></div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Production Growth Forecast</h2>
+        <div class="chart-container">
+            <div class="chart-label">Oil/Gas Production by Region — 2024 vs 2027E vs 2030E (mb/d equivalent)</div>
+            <canvas id="regionGrowthChart"></canvas>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Region Comparison</h2>
+        <div style="overflow-x:auto;">
+            <table class="data-table" id="regionTable">
+                <thead>
+                    <tr>
+                        <th data-col="region">Region</th>
+                        <th data-col="type">Type</th>
+                        <th data-col="prod">Current Prod</th>
+                        <th data-col="target">2030 Target</th>
+                        <th data-col="breakeven">Breakeven</th>
+                        <th data-col="capex">Capex Pipeline</th>
+                        <th data-col="ofs">Key OFS Beneficiaries</th>
+                    </tr>
+                </thead>
+                <tbody id="regionTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TAB 6: OIL SERVICES ==================== -->
+<div class="section" id="oilservices">
+    <h1 class="section-title">Oil Services Value Chain</h1>
+    <p class="section-subtitle">The $111 billion Middle East Oil Services market — who does what, who wins from reconstruction, and how to screen the investable universe.</p>
+
+    <div class="subsection">
+        <h2 class="subsection-title">The Four OFS Segments <span class="tag tag-gold">$111B ME Market</span></h2>
+        <div class="grid-4">
+            <div class="segment-card" style="border-top: 3px solid var(--ofs-orange);">
+                <div class="card-title" style="color: var(--ofs-orange);">OFS (Oilfield Services)</div>
+                <div class="seg-market" style="color: var(--ofs-orange);">$30B</div>
+                <div class="seg-desc">Wireline logging, cementing, stimulation, completions, testing. The high-tech, high-margin heart of the industry. US companies dominate with 67% share (SLB 29%, Halliburton 20%).</div>
+            </div>
+            <div class="segment-card" style="border-top: 3px solid var(--accent-blue);">
+                <div class="card-title" style="color: var(--accent-blue);">E&C (Engineering & Construction)</div>
+                <div class="seg-market" style="color: var(--accent-blue);">$65B</div>
+                <div class="seg-desc">EPCI contracts, LNG plants, offshore platforms, onshore facilities. Fierce competition between Asian (30%) and European (29%) companies. The reconstruction battleground.</div>
+            </div>
+            <div class="segment-card" style="border-top: 3px solid var(--accent-teal);">
+                <div class="card-title" style="color: var(--accent-teal);">Drilling</div>
+                <div class="seg-market" style="color: var(--accent-teal);">$11B</div>
+                <div class="seg-desc">Rig operations, day rates, directional drilling. A regional sport — ME domestic companies hold 72% share (Adnoc Drilling 29%, ADES 13%). International players exiting.</div>
+            </div>
+            <div class="segment-card" style="border-top: 3px solid var(--accent-purple);">
+                <div class="card-title" style="color: var(--accent-purple);">OCTG (Tubular Goods)</div>
+                <div class="seg-market" style="color: var(--accent-purple);">$5B</div>
+                <div class="seg-desc">Steel pipes, casing, tubing for wells. European dominance (52%) — Tenaris 29%, Vallourec 17%. Every well drilled needs OCTG. Direct NA recovery play.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">ME Market Share Shift <span class="tag tag-amber">US declining, Asia/Europe rising</span></h2>
+        <div class="grid-2">
+            <div class="chart-container">
+                <div class="chart-label">ME OFS Market Share by Origin (2021 vs 2025)</div>
+                <canvas id="marketShareChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <div class="chart-label">ME OFS Market Growth ($B, 2021-2025)</div>
+                <canvas id="marketGrowthChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Company Screening Table <span class="tag tag-gold">14 Companies Ranked</span></h2>
+        <div style="overflow-x:auto;">
+            <table class="data-table" id="ofsTable">
+                <thead>
+                    <tr>
+                        <th data-col="rank">#</th>
+                        <th data-col="company">Company</th>
+                        <th data-col="ticker">Ticker</th>
+                        <th data-col="segment">Segment</th>
+                        <th data-col="me">ME Exp %</th>
+                        <th data-col="na">NA Exp %</th>
+                        <th data-col="evrev">EV/Rev</th>
+                        <th data-col="pe">P/E</th>
+                        <th data-col="div">Div Yld %</th>
+                        <th data-col="hormuz">Hormuz Score</th>
+                        <th data-col="tier">Tier</th>
+                    </tr>
+                </thead>
+                <tbody id="ofsTableBody"></tbody>
+            </table>
+        </div>
+        <div class="source">Source: Bloomberg, Bernstein estimates (March 2026). Hormuz Score = composite of ME reconstruction exposure + NA recovery benefit + structural demand positioning (1-10).</div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Valuation Landscape</h2>
+        <div class="grid-2">
+            <div class="chart-container">
+                <div class="chart-label">EV/Revenue vs ME Exposure (bubble = market cap)</div>
+                <canvas id="valuationScatter"></canvas>
+            </div>
+            <div class="map-container" style="height: 350px;">
+                <div class="chart-label">Company HQ Locations</div>
+                <div id="ofsMap"></div>
+                <div class="map-tooltip" id="ofsTooltip"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TAB 7: SUPER-CYCLE ==================== -->
+<div class="section" id="supercycle">
+    <h1 class="section-title">Super-Cycle Economics</h1>
+    <p class="section-subtitle">Why this could be a 1970s-style supercycle for Oil Services — historical parallels, depletion dynamics, and scenario analysis.</p>
+
+    <div class="callout mb-32">
+        <strong>The 1970s playbook:</strong> The Yom Kippur War unleashed the oil weapon. Oil prices increased 3x in 1974-75, reaching 11x by 1981. SLB's revenue grew 6x, net income 14x, and market cap 20x over 1973-80. The sector's EV/Revenue ratio went from 1.62x to an average 3.17x. Today's sector EV/Revenue: 1.72x — coincidentally almost identical to SLB in 1971-72.
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Historical Oil Price Cycles</h2>
+        <div class="chart-container">
+            <div class="chart-label">Nominal Oil Price ($/bbl) — 55 Years of Boom and Bust</div>
+            <canvas id="oilPriceHistoryChart"></canvas>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">E&P Capex History <span class="tag tag-gold">53 Years of Data</span></h2>
+        <div class="chart-container">
+            <div class="chart-label">Global E&P Capital Expenditure ($B nominal)</div>
+            <canvas id="capexHistoryChart"></canvas>
+        </div>
+        <div class="source">Source: Bernstein analysis & estimates. Six distinct periods identified: 1973-82 acceleration (3.7x), 1983-2002 stagnation, 2003-07 re-acceleration, 2008-14 upcycle, 2015-20 downcycle, 2021-25 timid rebound.</div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">SLB: The 1970s Case Study <span class="tag tag-gold">Revenue 6x · Net Income 14x · Market Cap 20x</span></h2>
+        <div class="grid-3 mb-20">
+            <div class="metric-card">
+                <div class="metric-label">Revenue Growth</div>
+                <div class="metric-value" style="color: var(--accent-gold);">6.3x</div>
+                <div class="metric-sub">$0.81B (1972) → $5.1B (1980)</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Net Income Growth</div>
+                <div class="metric-value" style="color: var(--accent-green);">14.2x</div>
+                <div class="metric-sub">$70M (1972) → $994M (1980)</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Market Cap Growth</div>
+                <div class="metric-value" style="color: var(--accent-teal);">20.2x</div>
+                <div class="metric-sub">$1.2B (1972) → $24.7B (1980)</div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <div class="chart-label">SLB Revenue, Market Cap & EV/Revenue Multiple (1971-1981)</div>
+            <canvas id="slbCaseStudyChart"></canvas>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Depletion Rate Analysis <span class="tag tag-red">Running to stand still</span></h2>
+        <div class="grid-2">
+            <div class="chart-container">
+                <div class="chart-label">Observed Decline Rates — Oil & Gas (%, 1990-2025)</div>
+                <canvas id="depletionChart"></canvas>
+            </div>
+            <div class="card" style="display:flex; flex-direction:column; justify-content:center;">
+                <div class="card-title" style="font-size:16px;">Why Depletion Matters</div>
+                <div class="card-text mt-12">Depletion rates have been <span class="highlight">structurally rising</span> for 35 years. Today, global oil production declines at 5.7% per year naturally. That means the world loses ~5.8 mb/d of production annually without new investment.</div>
+                <div class="card-text mt-12"><strong>90% of current E&P capex</strong> goes to maintaining existing production — not growth. With exploration at a 12-year low, the industry is barely treading water.</div>
+                <div class="card-text mt-12">Offshore and deepwater fields decline <span class="text-red">2-3x faster</span> than onshore. As production shifts offshore, the treadmill accelerates.</div>
+                <div class="card-text mt-12" style="color:var(--accent-gold);"><strong>Bottom line:</strong> Even without Hormuz, the industry needed to invest more. Hormuz makes it urgent.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Forward Scenario Modeling</h2>
+        <div class="grid-3 mb-20">
+            <div class="scenario-card bear">
+                <div class="sc-title" style="color: var(--accent-red);">Bear Case</div>
+                <div class="sc-item">Oil: $70-80/bbl (rapid ceasefire)</div>
+                <div class="sc-item">NA: flat activity, no rig recovery</div>
+                <div class="sc-item">ME: reconstruction delayed 2+ years</div>
+                <div class="sc-item">OFS EV/Revenue: 1.2-1.5x</div>
+                <div class="sc-item">Probability: ~15%</div>
+            </div>
+            <div class="scenario-card base">
+                <div class="sc-title" style="color: var(--accent-amber);">Base Case</div>
+                <div class="sc-item">Oil: $90-110/bbl (sustained conflict)</div>
+                <div class="sc-item">NA: rig count recovery +10% by H1 2027</div>
+                <div class="sc-item">ME: reconstruction starts mid-2027</div>
+                <div class="sc-item">OFS EV/Revenue: 2.0-2.5x</div>
+                <div class="sc-item">Probability: ~55%</div>
+            </div>
+            <div class="scenario-card bull">
+                <div class="sc-title" style="color: var(--accent-green);">Bull Case</div>
+                <div class="sc-item">Oil: $120+/bbl (1970s replay)</div>
+                <div class="sc-item">NA: full recovery, DUC drawdown</div>
+                <div class="sc-item">ME: massive reconstruction + energy security capex</div>
+                <div class="sc-item">OFS EV/Revenue: 3.0-3.5x+ (1970s SLB levels)</div>
+                <div class="sc-item">Probability: ~30%</div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <div class="chart-label">Scenario Comparison — OFS Sector Metrics</div>
+            <canvas id="scenarioChart"></canvas>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Supply / Demand Balance <span class="tag tag-red">Structural Deficit</span></h2>
+        <div class="waterfall" id="supplyDemandWaterfall"></div>
+        <div class="callout mt-20">
+            <strong>Structural deficit: ~14 mb/d.</strong> Between Hormuz disruption (-4), natural depletion (-5.8), and Russian sanctions (-1), available supply falls far short of growing demand. This gap can only be closed with massive new investment — the core thesis for OFS stocks.
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TAB 8: INVESTMENT FRAMEWORK ==================== -->
+<div class="section" id="framework">
+    <h1 class="section-title">Investment Framework</h1>
+    <p class="section-subtitle">Mapping the oil services investable universe to the Hormuz thesis timeline — who wins when, and how to construct a portfolio.</p>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Investment Tiers <span class="tag tag-gold">Temporal structure</span></h2>
+        <div class="grid-3">
+            <div class="card" style="border-top: 3px solid var(--accent-green);">
+                <div class="card-title"><span class="tier-badge tier-short">Short-Term</span> NA Recovery Plays</div>
+                <div class="card-text mt-12"><strong>Thesis:</strong> Low ME exposure + high NA exposure = most immediate catalyst. With oil at $100+ and E&Ps budgeting at $60-65 WTI, North American activity must increase. DUCs at 13-year lows = new drilling needed.</div>
+                <div class="card-text mt-12" style="color:var(--accent-green);"><strong>Tenaris</strong> (39% NA EBITDA) · <strong>Vallourec</strong> (31%) · <strong>Viridien</strong> (30%)</div>
+                <div class="card-text mt-12">Catalyst: Friday rig count data inflection, Q2 2026 earnings showing NA pricing power</div>
+            </div>
+            <div class="card" style="border-top: 3px solid var(--accent-gold);">
+                <div class="card-title"><span class="tier-badge tier-medium">Medium-Term</span> ME Reconstruction</div>
+                <div class="card-text mt-12"><strong>Thesis:</strong> The $100-200B rebuild creates multi-year contract backlogs. These companies have the regional presence and relationships to win reconstruction work. Some near-term pain from disruption → buy opportunity.</div>
+                <div class="card-text mt-12" style="color:var(--accent-gold);"><strong>Saipem</strong> (44% ME EBITDA) · <strong>Technip Energies</strong> (30%) · <strong>SLB</strong> (29%) · <strong>Baker Hughes</strong> · <strong>Halliburton</strong> · <strong>Adnoc Drilling</strong> · <strong>GTT</strong> · <strong>Adnoc L&S</strong></div>
+                <div class="card-text mt-12">Catalyst: ceasefire → reconstruction contract awards, H2 2026 - 2027</div>
+            </div>
+            <div class="card" style="border-top: 3px solid var(--accent-blue);">
+                <div class="card-title"><span class="tier-badge tier-long">Long-Term</span> Offshore Structural</div>
+                <div class="card-text mt-12"><strong>Thesis:</strong> Decade of underinvestment reversal in offshore/subsea. Guyana, Brazil pre-salt, East Africa, and continued deepwater development globally. FPSO and subsea tree orders at multi-year highs.</div>
+                <div class="card-text mt-12" style="color:var(--accent-blue);"><strong>TechnipFMC</strong> · <strong>Subsea 7</strong> · <strong>SBM Offshore</strong></div>
+                <div class="card-text mt-12">Catalyst: FPSO awards (Guyana Phase 5-6), subsea tree orders, Brazil pre-salt ramp</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Risk / Reward Matrix</h2>
+        <div class="chart-container">
+            <div class="chart-label">Risk (ME Exposure) vs Reward (Hormuz Score) — Bubble size = Market Cap</div>
+            <canvas id="riskRewardChart"></canvas>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Key Catalysts Timeline</h2>
+        <div class="timeline">
+            <div class="timeline-item">
+                <div class="timeline-date">Q2 2026</div>
+                <div class="timeline-text"><strong>NA rig count inflection.</strong> First visible response to $100 oil. Watch Baker Hughes weekly data for Permian acceleration. OCTG pricing power returns (Tenaris, Vallourec).</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-date">H2 2026</div>
+                <div class="timeline-text"><strong>ME reconstruction contract awards begin.</strong> First wave of emergency repair/rebuild contracts. Companies with existing ME presence win first (Saipem, SLB, Technip Energies).</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-date">2027</div>
+                <div class="timeline-text"><strong>Qatar NFE rebuild timeline starts.</strong> Major LNG reconstruction — multi-billion dollar contracts. GTT containment systems, Technip Energies LNG expertise in high demand.</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-date">2027-28</div>
+                <div class="timeline-text"><strong>Guyana Phase 5-6 FPSO awards.</strong> SBM Offshore, TechnipFMC, Subsea 7 benefit. Brazil pre-salt Buzios Phase 2 also progressing.</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-date">2028-30</div>
+                <div class="timeline-text"><strong>Full super-cycle peak (bull case).</strong> If conflict extends and energy security spending accelerates, OFS sector EV/Revenue could approach 3.0-3.5x — matching 1970s SLB levels.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Portfolio Construction</h2>
+        <div class="grid-2">
+            <div class="chart-container">
+                <div class="chart-label">Suggested Portfolio Allocation</div>
+                <canvas id="portfolioChart"></canvas>
+            </div>
+            <div class="card">
+                <div class="card-title">Allocation Rationale</div>
+                <div class="card-text mt-12"><span class="tier-badge tier-short">Short-Term 30%</span> — Highest conviction near-term. NA recovery is already underway, these names have the most immediate catalysts.</div>
+                <div class="card-text mt-12"><span class="tier-badge tier-medium">Medium-Term 40%</span> — Largest allocation. ME reconstruction is the core thesis. Near-term volatility creates entry points.</div>
+                <div class="card-text mt-12"><span class="tier-badge tier-long">Long-Term 20%</span> — Structural offshore underinvestment reversal. Less correlated to conflict timeline.</div>
+                <div class="card-text mt-12" style="color: var(--accent-purple);"><strong>Optionality 10%</strong> — Frontier plays: East Africa LNG, Vaca Muerta scale-up, smaller OFS names with asymmetric upside.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Sector Valuation Snapshot <span class="tag tag-green">Below long-term averages</span></h2>
+        <div class="grid-4">
+            <div class="metric-card">
+                <div class="metric-label">Sector EV/Revenue</div>
+                <div class="metric-value" style="color: var(--accent-gold);">1.72x</div>
+                <div class="metric-sub">vs 2.5x LT avg — 32% discount</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Sector P/E (2026E)</div>
+                <div class="metric-value" style="color: var(--accent-gold);">14x</div>
+                <div class="metric-sub">vs 18x LT avg — no exuberance</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Exploration Spend</div>
+                <div class="metric-value" style="color: var(--accent-red);">12-yr low</div>
+                <div class="metric-sub">Capital starvation at extreme levels</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">US DUC Count</div>
+                <div class="metric-value" style="color: var(--accent-red);">13-yr low</div>
+                <div class="metric-sub">~5,000 DUCs — new drilling inevitable</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="subsection">
+        <h2 class="subsection-title">Key Risks</h2>
+        <div class="grid-3">
+            <div class="risk-card" style="border-top: 3px solid var(--accent-red);">
+                <div class="risk-level" style="color: var(--accent-red);">BEAR RISK</div>
+                <div class="card-title">Rapid Ceasefire + Oil Crash</div>
+                <div class="card-text">If Iran conflict resolves quickly and oil drops to $70, the super-cycle thesis collapses. ME reconstruction still happens but over a longer timeline with less urgency.</div>
+            </div>
+            <div class="risk-card" style="border-top: 3px solid var(--accent-amber);">
+                <div class="risk-level" style="color: var(--accent-amber);">EXECUTION RISK</div>
+                <div class="card-title">ME Reconstruction Delays</div>
+                <div class="card-text">Security conditions may prevent reconstruction work for years. Companies with high ME exposure (Adnoc Drilling 99%, Adnoc L&S 85%) face extended earnings headwinds.</div>
+            </div>
+            <div class="risk-card" style="border-top: 3px solid var(--accent-amber);">
+                <div class="risk-level" style="color: var(--accent-amber);">MACRO RISK</div>
+                <div class="card-title">Global Recession</div>
+                <div class="card-text">$100+ oil could trigger demand destruction. If OECD economies enter recession, oil demand could fall 2-3 mb/d, undermining the supply deficit thesis.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TAB 9: VIRIDIEN DEEP-DIVE ==================== -->
+<div class="section" id="viridien">
+    <h1 class="section-title" style="color: var(--accent-purple);">Viridien (VIRI FP) — Deep Dive</h1>
+    <p class="section-subtitle">The seismic intelligence layer of the oil services super-cycle. Asset-light, monopoly-grade technology, maximum leverage to the exploration upcycle.</p>
+
+    <!-- HERO STATS ROW -->
+    <div class="grid-5 mb-32">
+        <div class="metric-card" style="border-top: 3px solid var(--accent-purple);">
+            <div class="metric-label">Ticker / Exchange</div>
+            <div class="metric-value" style="color: var(--accent-purple);">VIRI.FP</div>
+            <div class="metric-sub">Euronext Paris · OFS / Seismic</div>
+        </div>
+        <div class="metric-card" style="border-top: 3px solid var(--accent-gold);">
+            <div class="metric-label">Bernstein Rating</div>
+            <div class="metric-value" style="color: var(--accent-gold);">OUTPERFORM</div>
+            <div class="metric-sub">PT lifted €117 → €163 (Mar 9, 2026)</div>
+        </div>
+        <div class="metric-card" style="border-top: 3px solid var(--accent-green);">
+            <div class="metric-label">Price / Price Target</div>
+            <div class="metric-value" style="color: var(--accent-green);">€122 / €163</div>
+            <div class="metric-sub">+33% upside implied · 52-wk: €45-€132</div>
+        </div>
+        <div class="metric-card" style="border-top: 3px solid var(--accent-blue);">
+            <div class="metric-label">Market Cap / EV</div>
+            <div class="metric-value" style="color: var(--accent-blue);">€878M</div>
+            <div class="metric-sub">EV $1,945M · Net Debt $788M (FY26E)</div>
+        </div>
+        <div class="metric-card" style="border-top: 3px solid var(--accent-teal);">
+            <div class="metric-label">FCF Target</div>
+            <div class="metric-value" style="color: var(--accent-teal);">$100M</div>
+            <div class="metric-sub">FY26 target · 100% to debt reduction</div>
+        </div>
+    </div>
+
+    <!-- WHAT IS VIRIDIEN -->
+    <div class="subsection">
+        <h2 class="subsection-title">What Is Viridien? <span class="tag tag-gold">The Seismic Intelligence Company</span></h2>
+        <div class="callout mb-20" style="border-color: rgba(188,140,255,0.4); background: rgba(188,140,255,0.05);">
+            <strong>One-line thesis:</strong> Viridien (formerly CGG) is the world's dominant subsurface imaging company — the company that processes complex seismic data to tell oil majors exactly where and how to drill. They do not own ships or drill anything. They are the <em>intelligence layer</em> of the entire E&P industry, and exploration spending is at a 12-year low — due to mean-revert violently.
+        </div>
+        <div class="grid-3">
+            <div class="card" style="border-top: 3px solid var(--accent-purple);">
+                <div class="card-title" style="color: var(--accent-purple);">Geoscience (Crown Jewel)</div>
+                <div class="card-value" style="font-size: 20px; color: var(--accent-purple);">~$452M rev · 47% EBITDA</div>
+                <div class="card-text mt-12">High-end seismic data processing and subsurface imaging. Reservoir characterization, Ocean Bottom Node (OBN) processing. <span class="highlight">50% global market share</span> in advanced subsurface imaging, <span class="highlight">70-80%+ in OBN</span>. Competes primarily with SLB — and wins in client surveys. 30% pricing premium over peers.</div>
+            </div>
+            <div class="card" style="border-top: 3px solid var(--accent-gold);">
+                <div class="card-title" style="color: var(--accent-gold);">Earth Data Library</div>
+                <div class="card-value" style="font-size: 20px; color: var(--accent-gold);">~$320M rev · 82% EBITDA</div>
+                <div class="card-text mt-12">1.4 million km² of 3D seismic data licensed on a non-exclusive basis via GeoStore. Concentrated in prolific basins: US Gulf of Mexico, Brazil pre-salt, North Sea. <span class="highlight">80%+ EBITDA margin</span> — pure operating leverage when oil prices rise and late sales surge.</div>
+            </div>
+            <div class="card" style="border-top: 3px solid var(--accent-teal);">
+                <div class="card-title" style="color: var(--accent-teal);">Sercel (Sensing &amp; Monitoring)</div>
+                <div class="card-value" style="font-size: 20px; color: var(--accent-teal);">~$334M rev · 12% EBITDA</div>
+                <div class="card-text mt-12">Manufactures seismic acquisition hardware (land/marine). <span class="highlight">~67% global market share</span>. WiNG and Accel land nodes, OBN hardware. Strategic debate: should it be divested? New CEO (June 2026) may unlock $200-300M sale. Near-term ME disruption headwind.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TECHNOLOGY MOAT -->
+    <div class="subsection">
+        <h2 class="subsection-title">The Monopoly-Grade Moat <span class="tag tag-purple" style="background:rgba(188,140,255,0.15); color:var(--accent-purple);">Impossible to replicate</span></h2>
+        <div class="grid-4">
+            <div class="metric-card">
+                <div class="metric-label">Global Imaging Share</div>
+                <div class="metric-value" style="color: var(--accent-purple);">50%</div>
+                <div class="metric-sub">Advanced subsurface imaging — nearest rival is SLB</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">OBN Imaging Share</div>
+                <div class="metric-value" style="color: var(--accent-purple);">70-80%+</div>
+                <div class="metric-sub">Ocean Bottom Node — the high-complexity frontier</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">HPC Compute</div>
+                <div class="metric-value" style="color: var(--accent-blue);">700+</div>
+                <div class="metric-sub">Petaflops · 5-10x cheaper than GAFAM cloud</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Talent Acceptance Rate</div>
+                <div class="metric-value" style="color: var(--accent-gold);">&lt;1%</div>
+                <div class="metric-sub">8,000+ post-grad applicants / year</div>
+            </div>
+        </div>
+        <div class="grid-2 mt-20">
+            <div class="card">
+                <div class="card-title">Why the moat is real — and unbreachable</div>
+                <div class="card-text mt-12">Viridien's competitive advantage is not raw compute power — it's <span class="highlight">30+ years of compounding algorithmic IP</span>: proprietary physics solvers for Elastic Full-Waveform Inversion (E-FWI) and Time-Lag FWI that no competitor has been able to replicate.</div>
+                <div class="card-text mt-12">HPC architecture is <span class="highlight">"fit for purpose"</span> — hardware and algorithms co-designed from the ground up. This makes Viridien's compute cost 5-10x cheaper than running the same algorithms on AWS/Azure/GCP. Google can't just buy their way in.</div>
+                <div class="card-text mt-12">NVIDIA strategic partnership gives Viridien early access to next-gen GPU chips <span class="highlight">years before commercial release</span> — ensuring sustained hardware superiority over any new entrant.</div>
+            </div>
+            <div class="card">
+                <div class="card-title">Asset-light transformation — now complete</div>
+                <div class="card-text mt-12"><strong>January 2025:</strong> Legacy 5-year vessel capacity agreement with Shearwater expired. Viridien is now <span class="highlight">fully free</span> of marine acquisition obligations — no ships, no fleet risk, no utilization headache.</div>
+                <div class="card-text mt-12">This unlocked <span class="highlight">$50-70M in incremental annual EBITDA</span> and allows positive net cash flow across all commodity price environments. The company is now structurally insulated from the fleet-underutilization risks plaguing traditional acquisition peers (PGS, etc.).</div>
+                <div class="card-text mt-12">Result: <span class="highlight">$107M net cash flow in FY2025</span>, exceeding guidance. All of it allocated to bond buybacks and debt repayment.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- HORMUZ THESIS CONNECTION -->
+    <div class="subsection">
+        <h2 class="subsection-title">How Viridien Fits the Hormuz Thesis <span class="tag tag-red">Dual transmission mechanism</span></h2>
+        <p class="card-text mb-20">Viridien connects to the Hormuz thesis through two parallel channels — one direct (energy security drives offshore capex reallocation into Viridien's sweet spot basins), one indirect (oil price spike → E&P cash flow surge → multi-client late sales windfall).</p>
+        <div class="flow-diagram mb-20">
+            <div class="flow-step" style="border-top: 3px solid var(--accent-red);">
+                <div class="step-num">HORMUZ</div>
+                <div class="step-title">ME Disruption</div>
+                <div class="step-detail">Oil $100+, LNG offline</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step" style="border-top: 3px solid var(--accent-amber);">
+                <div class="step-num">CHANNEL 1</div>
+                <div class="step-title">Energy Security</div>
+                <div class="step-detail">Shift to secure deepwater basins</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step" style="border-top: 3px solid var(--accent-purple);">
+                <div class="step-num">VIRIDIEN</div>
+                <div class="step-title">OBN + Geoscience</div>
+                <div class="step-detail">GOM, Brazil, North Sea demand surge</div>
+            </div>
+            <div class="flow-arrow">⇕</div>
+            <div class="flow-step" style="border-top: 3px solid var(--accent-amber);">
+                <div class="step-num">CHANNEL 2</div>
+                <div class="step-title">E&P Cash Surge</div>
+                <div class="step-detail">Operators flush with cash at $100 oil</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step" style="border-top: 3px solid var(--accent-gold);">
+                <div class="step-num">EARTH DATA</div>
+                <div class="step-title">Late Sales Surge</div>
+                <div class="step-detail">80% EBITDA margin windfall</div>
+            </div>
+        </div>
+        <div class="grid-2">
+            <div class="card" style="border-left: 4px solid var(--accent-green);">
+                <div class="card-title" style="color: var(--accent-green);">Channel 1: Energy Security → Offshore Capex Reallocation</div>
+                <div class="card-text mt-12">With the Middle East now a high-risk operational theater, Western operators are aggressively redirecting capital to secure deepwater basins: US Gulf of Mexico, Brazil pre-salt, Guyana, North Sea — <span class="highlight">exactly where Viridien's Earth Data library is concentrated</span>.</div>
+                <div class="card-text mt-12">Viridien's OBN processing capability is uniquely suited for complex deepwater reservoir imaging — the exact technology needed as operators accelerate development in these basins. Deepwater industry capacity effectively <span class="highlight">fully booked through mid-2027</span>.</div>
+                <div class="card-text mt-12">Even a <span class="highlight">modest reallocation of the $570B annual E&P budget</span> toward these basins could translate into hundreds of millions in incremental MC data sales — amplified by the 80% EBITDA margin structure.</div>
+            </div>
+            <div class="card" style="border-left: 4px solid var(--accent-purple);">
+                <div class="card-title" style="color: var(--accent-purple);">Channel 2: Oil Price Spike → Multi-Client Late Sales</div>
+                <div class="card-text mt-12">Bernstein's thesis: with oil at $90+, E&P companies are highly likely to redirect <span class="highlight">"a few extra pennies"</span> from their $570B capex budgets into exploration and geoscience data. Even a 1% shift = $5.7B into the seismic market.</div>
+                <div class="card-text mt-12">The Earth Data segment has <span class="highlight">~82% EBITDA margins</span> — almost every incremental dollar of late sales drops straight to the bottom line. This creates massive operating leverage when exploration budgets expand.</div>
+                <div class="card-text mt-12">Historical data: a significant jump in oil prices consistently leads to a <span class="highlight">direct increase in global seismic spending in the following year</span>. Chevron already announced +50% exploration spending across key global basins.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BULL vs BEAR -->
+    <div class="subsection">
+        <h2 class="subsection-title">Bull vs Bear Case <span class="tag tag-gold">Source: Bernstein, Kepler, AlphaSense Mar 2026</span></h2>
+        <div class="grid-2">
+            <div class="card" style="border-top: 3px solid var(--accent-green);">
+                <div class="card-title" style="color: var(--accent-green);">BULL CASE — Exploration Upcycle + Energy Security</div>
+                <div style="margin-top: 14px;">
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:10px;">
+                        <span style="color:var(--accent-green); font-size:16px; margin-top:1px;">✓</span>
+                        <div class="card-text"><strong>Oil $100+ → late sales surge:</strong> E&P operators flush with cash begin funding exploration. Even 1% more of $570B capex = $5.7B into seismic. Earth Data at 82% EBITDA margin = near-pure profit.</div>
+                    </div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:10px;">
+                        <span style="color:var(--accent-green); font-size:16px; margin-top:1px;">✓</span>
+                        <div class="card-text"><strong>Energy security → deepwater capex shift:</strong> Operators abandon ME, accelerate GOM/Brazil/Guyana — Viridien's core library. Subsea capacity fully booked through mid-2027.</div>
+                    </div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:10px;">
+                        <span style="color:var(--accent-green); font-size:16px; margin-top:1px;">✓</span>
+                        <div class="card-text"><strong>OBN market structural growth:</strong> Ocean Bottom Node becomes standard for complex deepwater fields — Viridien has 70-80% market share. Competitors cannot catch up.</div>
+                    </div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:10px;">
+                        <span style="color:var(--accent-green); font-size:16px; margin-top:1px;">✓</span>
+                        <div class="card-text"><strong>New CEO catalysis:</strong> Henning Berg (27-yr SLB veteran) takes helm June 2026. Capital Markets Day expected 1H27. Sercel divestiture at $200-300M could slash leverage and re-rate the equity.</div>
+                    </div>
+                    <div style="display:flex; align-items:flex-start; gap:10px;">
+                        <span style="color:var(--accent-green); font-size:16px; margin-top:1px;">✓</span>
+                        <div class="card-text"><strong>Deleveraging flywheel:</strong> $100M FCF → $400M+ debt reduction by 2029 → leverage 1.7x → 0.6x → multiple re-rating. Kepler added to Most Preferred List.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card" style="border-top: 3px solid var(--accent-red);">
+                <div class="card-title" style="color: var(--accent-red);">BEAR CASE — Near-Term Headwinds</div>
+                <div style="margin-top: 14px;">
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:10px;">
+                        <span style="color:var(--accent-red); font-size:16px; margin-top:1px;">✗</span>
+                        <div class="card-text"><strong>Sercel delivery delays:</strong> Conflict causing immediate delays in ME equipment deliveries. Mega-crew tenders ($50-80M per contract) pushed further out. SMO near-term earnings visibility is low.</div>
+                    </div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:10px;">
+                        <span style="color:var(--accent-red); font-size:16px; margin-top:1px;">✗</span>
+                        <div class="card-text"><strong>Soft 1H26:</strong> Viridien guided for "challenging market conditions" in 1H26. Q1 revenue ~$242M (-20% YoY), Q1 EBITDA ~$98M (-31%). Timing mismatch before the upcycle lands.</div>
+                    </div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:10px;">
+                        <span style="color:var(--accent-red); font-size:16px; margin-top:1px;">✗</span>
+                        <div class="card-text"><strong>Seismic spending first to be cut:</strong> Exploration sits at the riskiest end of E&P — the first budget line to be cut in a recession. Macro slowdown scenario would directly hit Viridien's revenue.</div>
+                    </div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:10px;">
+                        <span style="color:var(--accent-red); font-size:16px; margin-top:1px;">✗</span>
+                        <div class="card-text"><strong>Leverage risk:</strong> Net debt $788M on $878M market cap (~0.9x). Balance sheet remains stressed. High correlation with oil price means a rapid ceasefire + oil crash scenario is potentially existential.</div>
+                    </div>
+                    <div style="display:flex; align-items:flex-start; gap:10px;">
+                        <span style="color:var(--accent-red); font-size:16px; margin-top:1px;">✗</span>
+                        <div class="card-text"><strong>Small cap illiquidity:</strong> Market cap ~€878M makes Viridien a small-cap. Limited institutional coverage. Volatile. Not for the faint-hearted — but this is where the asymmetry is.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FINANCIAL MODEL -->
+    <div class="subsection">
+        <h2 class="subsection-title">Financial Model <span class="tag tag-gold">Bernstein Estimates — Mar 2026</span></h2>
+        <div class="grid-2">
+            <div class="chart-container">
+                <div class="chart-label">Revenue by Segment ($M) — 2022-2029E</div>
+                <canvas id="viriRevenueChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <div class="chart-label">EBITDA by Segment ($M) — 2022-2029E</div>
+                <canvas id="viriEbitdaChart"></canvas>
+            </div>
+        </div>
+        <div class="grid-2 mt-20">
+            <div class="chart-container">
+                <div class="chart-label">Net Debt Reduction ($M) — Deleveraging Flywheel</div>
+                <canvas id="viriDebtChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <div class="chart-label">FCF & EPS ($ / €) — 2022-2029E</div>
+                <canvas id="viriFcfChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- SOP VALUATION -->
+    <div class="subsection">
+        <h2 class="subsection-title">Sum-of-Parts Valuation <span class="tag tag-green">Bernstein PT €163 → 33% upside</span></h2>
+        <div class="grid-2">
+            <div>
+                <div class="chart-container">
+                    <div class="chart-label">Sum-of-Parts Breakdown ($M EV)</div>
+                    <canvas id="viriSopChart"></canvas>
+                </div>
+                <div class="source">Source: Bernstein Mar 9, 2026. SOP: Geoscience 8.0x FY27E EBITDA, Library 1.0x NBV, Equipment 4.0x FY27E EBITDA, less net debt $788M.</div>
+            </div>
+            <div class="card">
+                <div class="card-title">SOP Waterfall to €163/share</div>
+                <div class="waterfall mt-12" id="viriSopWaterfall"></div>
+                <div class="mt-20">
+                    <div class="card-text"><strong>Key insight:</strong> The Geoscience business alone ($1,800M at 8x FY27E EBITDA) is worth more than the current Enterprise Value ($1,945M). You're getting the Earth Data library (~$494M) and Sercel equipment ($180M) essentially for free.</div>
+                    <div class="card-text mt-12" style="color: var(--accent-gold);"><strong>Bear case floor:</strong> Even at 6x (trough) Geoscience EBITDA = $1,350M, plus library $400M, less debt $788M = ~€77/share. Current price €122. Risk/reward skewed positive.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BROKER TABLE -->
+    <div class="subsection">
+        <h2 class="subsection-title">Broker Consensus <span class="tag tag-gold">All Constructive</span></h2>
+        <div style="overflow-x:auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Broker</th>
+                        <th>Rating</th>
+                        <th>Price Target</th>
+                        <th>Investment Rationale</th>
+                        <th>Key Risk</th>
+                        <th>Growth Catalyst</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Bernstein</strong></td>
+                        <td><span style="color:var(--accent-green)">Outperform</span></td>
+                        <td><strong style="color:var(--accent-gold)">€163</strong></td>
+                        <td>Risk/reward improving; oil >$90 triggers "a few extra pennies" of E&P capex into seismic; exploration upcycle to benefit DDE materially</td>
+                        <td>Historically weak balance sheet; high oil price sensitivity</td>
+                        <td>Medium-term exploration upcycle; beyond-core expansion in carbon capture, health monitoring, HPC-as-a-service</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Kepler Cheuvreux</strong></td>
+                        <td><span style="color:var(--accent-green)">Buy</span></td>
+                        <td><strong style="color:var(--accent-gold)">€180</strong></td>
+                        <td>Clear value creation via deleveraging, Geoscience strength, and Sercel disposal catalyst; added to Most Preferred List amid Hormuz crisis</td>
+                        <td>Competition could pressure Geoscience margins; vessel shortage risk for outsourced MC surveys</td>
+                        <td>OBN market structural growth; ocean bottom node demand from deepwater operators</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Arctic Securities</strong></td>
+                        <td><span style="color:var(--accent-green)">Buy</span></td>
+                        <td><strong style="color:var(--accent-gold)">€100</strong></td>
+                        <td>Post-refinancing, balance sheet derisked; $100M FCF target reiterated; potential Sercel sale to simplify structure</td>
+                        <td>Pemex receivables collection risk; overdue payments could impact near-term cash flow</td>
+                        <td>Processing capacity replenishment in Geoscience to capture higher demand for complex subsurface imaging</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Danske Bank</strong></td>
+                        <td><span style="color:var(--accent-amber)">Overweight (Credit)</span></td>
+                        <td>N/A</td>
+                        <td>Asset-light exit provides resilience; deepwater focus and less price-sensitive client base insulates vs. short-term macro shocks</td>
+                        <td>High dependence on cyclical upstream E&P; historical financial distress exposure</td>
+                        <td>Diversification into complementary markets leveraging high-end subsurface imaging IP</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- KEY CATALYSTS -->
+    <div class="subsection">
+        <h2 class="subsection-title">Catalyst Roadmap <span class="tag tag-purple" style="background:rgba(188,140,255,0.15); color:var(--accent-purple);">Sequential de-risking</span></h2>
+        <div class="grid-2">
+            <div class="timeline">
+                <div class="timeline-item">
+                    <div class="timeline-date">Q2 2026 — Soft 1H26 Priced In</div>
+                    <div class="timeline-text">Weak Q1/Q2 results expected and already discounted by market. The opportunity: buy into the trough before the inflection. Geoscience backlog rebuilding from commercial discussions in progress.</div>
+                </div>
+                <div class="timeline-item critical">
+                    <div class="timeline-date" style="color:var(--accent-purple)">June 2026 — CEO Transition (Henning Berg)</div>
+                    <div class="timeline-text">27-year SLB veteran takes the helm. Major strategic clarity expected — particularly on the future of Sercel. Berg's experience managing complex subsea integration alliances brings immediate credibility.</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-date">H2 2026 — Exploration Upcycle Begins</div>
+                    <div class="timeline-text">Oil $100+ forces E&P companies to replenish reserves. Seismic spending begins to recover. Earth Data late sales surge — every incremental $1 at 80%+ margin. Geoscience backlog converts to revenue.</div>
+                </div>
+                <div class="timeline-item critical">
+                    <div class="timeline-date" style="color:var(--accent-purple)">1H 2027 — Capital Markets Day</div>
+                    <div class="timeline-text">Expected strategic announcement on Sercel divestiture ($200-300M proceeds), HPC-as-a-service commercialization, and medium-term financial targets. Potential re-rating catalyst.</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-date">2027-29 — Deleveraging Flywheel</div>
+                    <div class="timeline-text">Net debt falls from $788M → $413M organically via $100-145M/yr FCF + potential Sercel proceeds. Leverage drops below 1x. Multiple expansion kicks in as financial risk recedes.</div>
+                </div>
+            </div>
+            <div>
+                <div class="chart-container mb-20">
+                    <div class="chart-label">EV/EBITDA Multiple — Historical vs Forward (x)</div>
+                    <canvas id="viriMultipleChart"></canvas>
+                </div>
+                <div class="callout" style="border-color: rgba(188,140,255,0.4); background: rgba(188,140,255,0.05);">
+                    <strong>The multiple re-rating story:</strong> Current EV/EBITDA at 3.8x (FY26E) vs historical average 3.87x (2019-25). At 5x FY27E EBITDA ($543M) = EV $2,715M + cash build = ~€200+ per share. Bull case: if Sercel sold and exploration upcycle fully lands, 6-7x on Geoscience alone justifies €200+.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- POSITION SUMMARY -->
+    <div class="subsection">
+        <h2 class="subsection-title">Position Summary</h2>
+        <div class="grid-3">
+            <div class="card" style="border-top: 3px solid var(--accent-green);">
+                <div class="card-title" style="color: var(--accent-green);">Why Own It</div>
+                <div class="card-text mt-12">Monopoly-grade technology business at trough valuation. The exploration upcycle is not priced in. Energy security thesis drives structural demand into exactly Viridien's basins (GOM, Brazil, North Sea). CEO catalyst and Sercel disposal are free options on top.</div>
+            </div>
+            <div class="card" style="border-top: 3px solid var(--accent-amber);">
+                <div class="card-title" style="color: var(--accent-amber);">When to Watch</div>
+                <div class="card-text mt-12">Q2 2026 earnings (trough confirmation), June 2026 CEO transition, H2 2026 late-sales data points, and any Sercel divestiture announcement. The stock moves on newsflow well before financial results catch up.</div>
+            </div>
+            <div class="card" style="border-top: 3px solid var(--accent-red);">
+                <div class="card-title" style="color: var(--accent-red);">What Could Break It</div>
+                <div class="card-text mt-12">Rapid ceasefire + oil crash to $70 kills the exploration spending trigger. Global recession triggers E&P exploration budget cuts (always cut first). Leverage means the company is not resilient to a prolonged downturn — this is a high-beta thesis trade.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== JAVASCRIPT ==================== -->
+<script>
+// ==================== DATA ====================
+
+const oilProducers = [
+    { name: 'United States', prod: 13.2, reserves: 47, breakeven: 45, risk: 'low', lat: 39, lon: -98, opec: false, color: '#58a6ff' },
+    { name: 'Saudi Arabia', prod: 9.0, reserves: 267, breakeven: 10, risk: 'high', lat: 24, lon: 45, opec: true, color: '#f85149' },
+    { name: 'Russia', prod: 9.5, reserves: 80, breakeven: 35, risk: 'medium', lat: 56, lon: 60, opec: false, color: '#d29922' },
+    { name: 'Iraq', prod: 4.4, reserves: 145, breakeven: 15, risk: 'high', lat: 33, lon: 44, opec: true, color: '#f85149' },
+    { name: 'UAE', prod: 3.2, reserves: 98, breakeven: 18, risk: 'high', lat: 24, lon: 54, opec: true, color: '#f85149' },
+    { name: 'Canada', prod: 4.9, reserves: 170, breakeven: 55, risk: 'low', lat: 56, lon: -106, opec: false, color: '#58a6ff' },
+    { name: 'Brazil', prod: 3.4, reserves: 13, breakeven: 45, risk: 'low', lat: -15, lon: -47, opec: false, color: '#3fb950' },
+    { name: 'China', prod: 4.2, reserves: 26, breakeven: 50, risk: 'low', lat: 35, lon: 105, opec: false, color: '#58a6ff' },
+    { name: 'Kuwait', prod: 2.7, reserves: 102, breakeven: 12, risk: 'high', lat: 29, lon: 48, opec: true, color: '#f85149' },
+    { name: 'Iran', prod: 3.2, reserves: 158, breakeven: 12, risk: 'critical', lat: 33, lon: 53, opec: true, color: '#f85149' },
+    { name: 'Norway', prod: 1.9, reserves: 8, breakeven: 40, risk: 'low', lat: 62, lon: 10, opec: false, color: '#58a6ff' },
+    { name: 'Guyana', prod: 0.65, reserves: 11, breakeven: 35, risk: 'low', lat: 5, lon: -59, opec: false, color: '#3fb950' },
+    { name: 'Argentina', prod: 0.7, reserves: 2.5, breakeven: 40, risk: 'low', lat: -34, lon: -64, opec: false, color: '#3fb950' },
+    { name: 'Libya', prod: 1.2, reserves: 48, breakeven: 25, risk: 'medium', lat: 27, lon: 17, opec: true, color: '#d29922' },
+    { name: 'Nigeria', prod: 1.3, reserves: 37, breakeven: 35, risk: 'medium', lat: 9, lon: 8, opec: true, color: '#d29922' }
+];
+
+const costCurveData = [
+    { region: 'Saudi Onshore', cost: 10, capacity: 9 },
+    { region: 'Iraq', cost: 15, capacity: 4.4 },
+    { region: 'Kuwait/UAE', cost: 18, capacity: 5.9 },
+    { region: 'Russia', cost: 35, capacity: 9.5 },
+    { region: 'Iran', cost: 12, capacity: 3.2 },
+    { region: 'US Permian', cost: 45, capacity: 6.2 },
+    { region: 'Norway', cost: 40, capacity: 1.9 },
+    { region: 'Brazil Pre-Salt', cost: 45, capacity: 3.4 },
+    { region: 'Guyana', cost: 35, capacity: 0.65 },
+    { region: 'US Other Shale', cost: 50, capacity: 7 },
+    { region: 'Nigeria/Angola DW', cost: 55, capacity: 2.5 },
+    { region: 'Vaca Muerta', cost: 45, capacity: 0.7 },
+    { region: 'Canada Oil Sands', cost: 55, capacity: 4.9 },
+    { region: 'East Africa', cost: 60, capacity: 0.3 },
+    { region: 'North Sea (UK)', cost: 50, capacity: 0.8 },
+    { region: 'Ultra-Deepwater', cost: 80, capacity: 1.5 }
+];
+
+const oilConsumers = [
+    { name: 'United States', consumption: 20.1 },
+    { name: 'China', consumption: 16.2 },
+    { name: 'India', consumption: 5.7 },
+    { name: 'Japan', consumption: 3.2 },
+    { name: 'South Korea', consumption: 2.8 },
+    { name: 'Saudi Arabia', consumption: 2.6 },
+    { name: 'Russia', consumption: 3.5 },
+    { name: 'Brazil', consumption: 2.4 },
+    { name: 'Germany', consumption: 2.0 },
+    { name: 'Canada', consumption: 2.3 }
+];
+
+const tradeRoutes = [
+    { from: [50,26], to: [120,35], label: 'Gulf → China', vol: 5.5, color: '#f85149', hormuz: true },
+    { from: [50,26], to: [78,20], label: 'Gulf → India', vol: 3.5, color: '#f85149', hormuz: true },
+    { from: [50,26], to: [137,36], label: 'Gulf → Japan', vol: 2.5, color: '#f85149', hormuz: true },
+    { from: [50,26], to: [127,37], label: 'Gulf → Korea', vol: 2.0, color: '#f85149', hormuz: true },
+    { from: [50,26], to: [10,50], label: 'Gulf → Europe', vol: 2.0, color: '#f85149', hormuz: true },
+    { from: [-43,-22], to: [120,30], label: 'Brazil → China', vol: 1.0, color: '#58a6ff', hormuz: false },
+    { from: [-95,30], to: [0,52], label: 'US → Europe', vol: 3.0, color: '#58a6ff', hormuz: false },
+    { from: [-95,30], to: [120,35], label: 'US → China', vol: 0.8, color: '#58a6ff', hormuz: false },
+    { from: [60,10], to: [-95,30], label: 'Saudi → US', vol: 0.5, color: '#f85149', hormuz: true },
+    { from: [51,26], to: [139,36], label: 'Qatar LNG → Japan', vol: 2.2, color: '#4ecdc4', hormuz: true, lng: true },
+    { from: [134,-25], to: [139,36], label: 'Australia LNG → Japan', vol: 3.0, color: '#4ecdc4', hormuz: false, lng: true },
+    { from: [-95,30], to: [0,52], label: 'US LNG → Europe', vol: 4.5, color: '#4ecdc4', hormuz: false, lng: true }
+];
+
+const chokepoints = [
+    { name: 'Strait of Hormuz', lat: 26.5, lon: 56.5 },
+    { name: 'Strait of Malacca', lat: 2, lon: 102 },
+    { name: 'Suez Canal', lat: 30, lon: 32.5 },
+    { name: 'Bab el-Mandeb', lat: 12.5, lon: 43.5 }
+];
+
+const hormuzTimeline = [
+    { date: '28 Feb 2026', text: 'US/Israel air strikes on Iran', critical: false },
+    { date: '2 Mar 2026', text: 'Iranian strikes on Ras Laffan', critical: true },
+    { date: '4 Mar 2026', text: 'QatarEnergy force majeure', critical: true },
+    { date: '9 Mar 2026', text: 'NFE expansion delayed', critical: false },
+    { date: '18 Mar 2026', text: 'Second Ras Laffan strike', critical: true },
+    { date: '19 Mar 2026', text: '12.8 Mtpa offline 3-5 years', critical: true },
+    { date: '25 Mar 2026', text: 'Bernstein: "Wolf is here"', critical: false }
+];
+
+const beneficiaryRegions = [
+    {
+        name: 'Middle East', type: 'Reconstruction', prod: '~28 mb/d', target: '32 mb/d by 2030',
+        breakeven: '$10-20/bbl', capex: '$100-200B rebuild', color: 'var(--accent-red)',
+        thesis: 'The obvious play: massive reconstruction of damaged LNG, oil terminal, and pipeline infrastructure. $100-200B capex universe. First-mover advantage goes to companies with existing regional relationships.',
+        risks: 'Security conditions may prevent work for extended periods. Force majeure clauses protect some contractors but not all.',
+        operators: 'Saudi Aramco, ADNOC, QatarEnergy, KOC',
+        ofs: 'SLB, Halliburton, Baker Hughes, Saipem, Technip Energies',
+        prod2024: 28, prod2027: 29, prod2030: 32
+    },
+    {
+        name: 'Permian Basin (US)', type: 'Recovery', prod: '~6.2 mb/d', target: '6.5-7.0 mb/d by 2027',
+        breakeven: '$45-50/bbl', capex: '$60-80B/yr US E&P', color: 'var(--accent-blue)',
+        thesis: 'DUCs at 13-year low means new drilling is inevitable at $100 oil. E&Ps budgeting at $60-65 WTI — massive gap vs. reality. Weekly rig count becomes the key indicator.',
+        risks: 'E&P capital discipline may delay response. Permian productivity per rig may plateau.',
+        operators: 'Pioneer/Exxon, Diamondback, ConocoPhillips, Chevron',
+        ofs: 'Halliburton, Tenaris, Vallourec, Viridien',
+        prod2024: 6.2, prod2027: 6.8, prod2030: 7.0
+    },
+    {
+        name: 'Vaca Muerta (Argentina)', type: 'Growth', prod: '~400 kb/d oil', target: '1 mb/d by 2030',
+        breakeven: '$40-55/bbl', capex: '$10-15B/yr scaling', color: 'var(--accent-green)',
+        thesis: 'World\'s second-largest shale gas and fourth-largest shale oil deposit. Energy security play for South America. Milei government removing export restrictions. New pipelines (Vaca Muerta Sur) unlock Atlantic exports.',
+        risks: 'Argentine political/FX risk. Infrastructure bottlenecks (pipeline capacity). Export logistics still developing.',
+        operators: 'YPF, Vista Energy, Pan American Energy, Tecpetrol',
+        ofs: 'Tenaris, SLB, Halliburton',
+        prod2024: 0.4, prod2027: 0.7, prod2030: 1.0
+    },
+    {
+        name: 'Guyana (Stabroek Block)', type: 'Growth', prod: '~650 kb/d', target: '1.2 mb/d by 2027',
+        breakeven: '$25-35/bbl', capex: '$30B+ committed', color: 'var(--accent-green)',
+        thesis: 'One of the world\'s most significant oil discoveries in decades. Ultra-low breakeven. ExxonMobil-led consortium delivering ahead of schedule. Six FPSOs planned. Zero Hormuz exposure.',
+        risks: 'Concentrated operator risk (ExxonMobil dominance). Maritime boundary dispute with Venezuela.',
+        operators: 'ExxonMobil, Hess, CNOOC',
+        ofs: 'SBM Offshore (FPSOs), TechnipFMC, Subsea 7',
+        prod2024: 0.65, prod2027: 1.2, prod2030: 1.5
+    },
+    {
+        name: 'Brazil Pre-Salt', type: 'Growth', prod: '~3.4 mb/d', target: '4.0 mb/d by 2028',
+        breakeven: '$35-45/bbl', capex: '$50B+ Petrobras 5-yr plan', color: 'var(--accent-teal)',
+        thesis: 'Massive deepwater pre-salt reserves (Buzios, Tupi, Lula). Petrobras accelerating development. Key FPSO and subsea market for offshore service companies. Diversifies global supply away from ME.',
+        risks: 'Petrobras political interference. Deepwater complexity. Currency volatility.',
+        operators: 'Petrobras, Shell, TotalEnergies, Equinor',
+        ofs: 'SBM Offshore, TechnipFMC, Subsea 7, Saipem',
+        prod2024: 3.4, prod2027: 3.8, prod2030: 4.2
+    },
+    {
+        name: 'East Africa LNG', type: 'Frontier', prod: 'Minimal', target: '~30 Mtpa LNG by 2030+',
+        breakeven: '$50-65/bbl eq.', capex: '$50B+ total', color: 'var(--accent-green)',
+        thesis: 'Mozambique (Area 1 & 4) and Tanzania hold massive gas reserves. TotalEnergies\' Mozambique LNG ($20B) restarted after security improvements. Diversifies LNG supply away from Qatar/ME.',
+        risks: 'Security situation in Cabo Delgado. Project execution in frontier environments. Long timeline.',
+        operators: 'TotalEnergies, Eni, ExxonMobil',
+        ofs: 'Saipem, Technip Energies',
+        prod2024: 0.05, prod2027: 0.3, prod2030: 1.5
+    },
+    {
+        name: 'North Sea', type: 'Revival', prod: '~3.5 mb/d', target: 'Slow managed decline',
+        breakeven: '$40-55/bbl', capex: '$20B/yr maintenance', color: 'var(--accent-teal)',
+        thesis: 'Energy security concerns reviving interest in North Sea production. UK and Norway governments easing regulatory pressure. Decommissioning also creates multi-decade OFS demand.',
+        risks: 'Mature basin — structural decline regardless of investment. High operating costs.',
+        operators: 'Equinor, BP, Shell, Harbour Energy',
+        ofs: 'Subsea 7, TechnipFMC, Aker Solutions',
+        prod2024: 3.5, prod2027: 3.3, prod2030: 3.0
+    },
+    {
+        name: 'Australia LNG', type: 'Expansion', prod: '~80 Mtpa LNG', target: '90+ Mtpa by 2028',
+        breakeven: '$50-65/bbl eq.', capex: '$30B+ expansion', color: 'var(--accent-teal)',
+        thesis: 'Already the world\'s largest or second-largest LNG exporter. Scarborough, Barossa, and Crux projects in development. Critical for Japan/Korea/China energy security as Qatar capacity is offline.',
+        risks: 'Environmental approvals (Barossa delay). High cost base. Aboriginal land rights.',
+        operators: 'Woodside, Santos, INPEX, Chevron',
+        ofs: 'Saipem, Technip Energies, Subsea 7',
+        prod2024: 4.0, prod2027: 4.5, prod2030: 5.0
+    }
+];
+
+const ofsCompanies = [
+    { rank: 1, company: 'SLB', ticker: 'SLB', segment: 'OFS', me: 29, na: 20, evRev: 2.2, pe: 16.9, div: 2.5, hormuz: 9.5, tier: 'medium', mcap: 62, lat: 29.76, lon: -95.37, thesis: 'Global OFS leader, 29% ME OFS market share. The 1970s parallel: SLB went from 1.62x to 3.17x EV/Rev during the last super-cycle.' },
+    { rank: 2, company: 'Halliburton', ticker: 'HAL', segment: 'OFS', me: 18, na: 42, evRev: 2.0, pe: 12, div: 2.1, hormuz: 8.5, tier: 'medium', mcap: 28, lat: 29.76, lon: -95.37, thesis: 'US OFS leader in NA. 20% ME OFS share. Positioned for both NA recovery and ME reconstruction.' },
+    { rank: 3, company: 'Baker Hughes', ticker: 'BKR', segment: 'OFS/LNG', me: 22, na: 25, evRev: 2.3, pe: 20, div: 2.4, hormuz: 8.0, tier: 'medium', mcap: 40, lat: 29.76, lon: -95.37, thesis: 'LNG equipment leader. Critical for Qatar rebuild and global LNG expansion. New partnership with Maire for ME E&C.' },
+    { rank: 4, company: 'Saipem', ticker: 'SPM.MI', segment: 'E&C', me: 44, na: 5, evRev: 0.5, pe: 18.1, div: 5.2, hormuz: 9.0, tier: 'medium', mcap: 7.5, lat: 45.46, lon: 9.19, thesis: 'Undisputed E&C leader in Saudi Arabia. 44% ME EBITDA. Near-term disruption = buy opportunity for reconstruction mega-contracts.' },
+    { rank: 5, company: 'Technip Energies', ticker: 'TE.PA', segment: 'E&C/LNG', me: 30, na: 26, evRev: 0.6, pe: 12.9, div: 2.9, hormuz: 9.0, tier: 'medium', mcap: 8, lat: 48.86, lon: 2.35, thesis: 'Global LNG engineering leader. Critical for Qatar NFE rebuild. 30% ME EBITDA but strong NA and diversification.' },
+    { rank: 6, company: 'Tenaris', ticker: 'TS', segment: 'OCTG', me: 12, na: 39, evRev: 2.1, pe: 14.8, div: 3.6, hormuz: 7.5, tier: 'short', mcap: 18, lat: 45.47, lon: 9.18, thesis: 'OCTG leader, 29% ME share. 39% NA EBITDA = pure NA recovery play. Net winner of ME disruption + NA rebound.' },
+    { rank: 7, company: 'Vallourec', ticker: 'VK.PA', segment: 'OCTG', me: 21, na: 31, evRev: 1.3, pe: 5.3, div: 5.5, hormuz: 7.0, tier: 'short', mcap: 5, lat: 48.86, lon: 2.35, thesis: 'Premium OCTG for deep/complex wells. 17% ME share. Cheapest on P/E (5.3x). Operating leverage to pricing recovery.' },
+    { rank: 8, company: 'Viridien', ticker: 'VIRI.PA', segment: 'Seismic', me: 15, na: 30, evRev: 1.7, pe: 4.3, div: 0, hormuz: 6.5, tier: 'short', mcap: 2.5, lat: 48.86, lon: 2.35, thesis: 'Seismic data leader. Exploration spending at 12-year lows = mean reversion opportunity. 30% NA EBITDA exposure.' },
+    { rank: 9, company: 'TechnipFMC', ticker: 'FTI', segment: 'Subsea', me: 5, na: 15, evRev: 2.7, pe: 24.7, div: 0.3, hormuz: 7.0, tier: 'long', mcap: 32, lat: 29.76, lon: -95.37, thesis: 'Subsea tree and FPSO integration leader. Guyana, Brazil, and deepwater structural play. Low ME exposure = defensive.' },
+    { rank: 10, company: 'Subsea 7', ticker: 'SUBC.NO', segment: 'Subsea E&C', me: 4, na: 21, evRev: 1.1, pe: 11.6, div: 0, hormuz: 6.0, tier: 'long', mcap: 8, lat: 59.91, lon: 10.75, thesis: 'Offshore EPCI and subsea installation leader. North Sea and deepwater exposure. Tied with Saipem via OneSubsea.' },
+    { rank: 11, company: 'SBM Offshore', ticker: 'SBMO.AS', segment: 'FPSO', me: 0, na: 0, evRev: 1.5, pe: 9.1, div: 3.0, hormuz: 5.5, tier: 'long', mcap: 6, lat: 52.37, lon: 4.90, thesis: 'FPSO market leader — builds and operates floating production vessels. Zero ME exposure. Pure Guyana/Brazil play.' },
+    { rank: 12, company: 'Adnoc Drilling', ticker: 'ADNOCDRILL.AE', segment: 'Drilling/OFS', me: 99, na: 0, evRev: 4.7, pe: 15.6, div: 5.3, hormuz: 8.5, tier: 'medium', mcap: 10, lat: 24.45, lon: 54.65, thesis: 'Abu Dhabi drilling monopoly + growing OFS. 99% ME = maximum reconstruction leverage but also maximum disruption risk.' },
+    { rank: 13, company: 'GTT', ticker: 'GTT.PA', segment: 'LNG Tech', me: 1, na: 0, evRev: 9.5, pe: 17.3, div: 3.9, hormuz: 7.5, tier: 'medium', mcap: 7, lat: 48.86, lon: 2.35, thesis: 'LNG containment technology monopoly (Mark III/NO96). Every new LNG carrier and onshore tank uses GTT tech. Qatar rebuild = royalty stream.' },
+    { rank: 14, company: 'Adnoc L&S', ticker: 'ADNOCLS.AE', segment: 'Logistics', me: 85, na: 1, evRev: 2.2, pe: 12.9, div: 3.4, hormuz: 8.0, tier: 'medium', mcap: 12, lat: 24.45, lon: 54.65, thesis: 'Integrated logistics and shipping. 85% ME EBITDA. Critical for reconstruction supply chains but high near-term disruption risk.' }
+];
+
+const slbData = {
+    years: [1971, 1972, 1973, 1974, 1975, 1976, 1977, 1978, 1979, 1980, 1981],
+    revenue: [0.71, 0.81, 0.95, 1.17, 1.60, 1.80, 2.20, 2.70, 3.60, 5.10, 6.00],
+    netIncome: [0.057, 0.070, 0.092, 0.148, 0.219, 0.293, 0.401, 0.502, 0.658, 0.994, 1.266],
+    marketCap: [1.06, 1.22, 3.47, 3.67, 4.31, 5.61, 8.35, 6.81, 9.86, 24.70, 18.10],
+    evRev: [1.66, 1.57, 3.80, 3.26, 2.65, 2.85, 3.54, 2.32, 2.61, 4.66, 2.87],
+    oilPrice: [3.35, 3.56, 3.56, 4.31, 11.16, 11.16, 13.9, 14.85, 14.85, 32.5, 37.0]
+};
+
+const oilPriceHistory = {
+    years: [1970, 1973, 1975, 1978, 1980, 1985, 1990, 1995, 1998, 2000, 2003, 2005, 2008, 2009, 2011, 2014, 2016, 2018, 2020, 2022, 2024, 2026],
+    prices: [3.35, 3.56, 11.16, 14.85, 37.0, 28.0, 24.5, 17.0, 12.0, 28.5, 31.0, 56.0, 100.0, 62.0, 111.0, 99.0, 44.0, 71.0, 40.0, 100.0, 78.0, 103.0]
+};
+
+const capexHistory = {
+    years: [1973, 1978, 1982, 1986, 1990, 1995, 2000, 2003, 2007, 2008, 2010, 2013, 2014, 2016, 2018, 2020, 2022, 2024, 2025, 2026],
+    capex: [45, 80, 165, 120, 110, 100, 150, 180, 450, 505, 480, 748, 733, 444, 503, 350, 480, 550, 540, 600]
+};
+
+// ==================== CHART.JS GLOBAL DEFAULTS ====================
+Chart.defaults.color = '#8b949e';
+Chart.defaults.borderColor = '#30363d';
+Chart.defaults.font.family = "'General Sans', sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+Chart.defaults.plugins.legend.labels.padding = 16;
+
+// ==================== TAB NAVIGATION ====================
+const tabs = document.querySelectorAll('.nav-tab');
+const sections = document.querySelectorAll('.section');
+
+tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+        tabs.forEach(t => t.classList.remove('active'));
+        sections.forEach(s => s.classList.remove('active'));
+        tab.classList.add('active');
+        const target = document.getElementById(tab.dataset.tab);
+        target.classList.add('active');
+        // Lazy render
+        const tabId = tab.dataset.tab;
+        if (tabId === 'supply' && !supplyRendered) renderSupplyTab();
+        if (tabId === 'demand' && !demandRendered) renderDemandTab();
+        if (tabId === 'hormuz' && !hormuzRendered) renderHormuzTab();
+        if (tabId === 'regions' && !regionsRendered) renderRegionsTab();
+        if (tabId === 'oilservices' && !ofsRendered) renderOfsTab();
+        if (tabId === 'supercycle' && !supercycleRendered) renderSupercycleTab();
+        if (tabId === 'framework' && !frameworkRendered) renderFrameworkTab();
+        if (tabId === 'viridien' && !viridienRendered) renderViridienTab();
+    });
+});
+
+// ==================== MAP PROMISE ====================
+const mapPromise = d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+
+// ==================== LAZY RENDER FLAGS ====================
+let supplyRendered = false, demandRendered = false, hormuzRendered = false;
+let regionsRendered = false, ofsRendered = false, supercycleRendered = false, frameworkRendered = false;
+let viridienRendered = false;
+
+// ==================== TAB 2: SUPPLY ====================
+function renderSupplyTab() {
+    supplyRendered = true;
+
+    // Producers bar chart
+    const sorted = [...oilProducers].sort((a, b) => b.prod - a.prod);
+    new Chart(document.getElementById('producersChart'), {
+        type: 'bar',
+        data: {
+            labels: sorted.map(p => p.name),
+            datasets: [{
+                data: sorted.map(p => p.prod),
+                backgroundColor: sorted.map(p => p.color),
+                borderRadius: 4
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { title: { display: true, text: 'mb/d' }, grid: { color: '#21262d' } },
+                y: { grid: { display: false } }
+            }
+        }
+    });
+
+    // OPEC doughnut
+    const opecProd = oilProducers.filter(p => p.opec).reduce((s, p) => s + p.prod, 0);
+    const nonOpecProd = oilProducers.filter(p => !p.opec).reduce((s, p) => s + p.prod, 0);
+    new Chart(document.getElementById('opecChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['OPEC (~36%)', 'Non-OPEC (~64%)'],
+            datasets: [{
+                data: [opecProd, nonOpecProd + 25],
+                backgroundColor: ['#f85149', '#58a6ff'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            cutout: '60%'
+        }
+    });
+
+    // Cost curve
+    const costSorted = [...costCurveData].sort((a, b) => a.cost - b.cost);
+    new Chart(document.getElementById('costCurveChart'), {
+        type: 'bar',
+        data: {
+            labels: costSorted.map(d => d.region),
+            datasets: [{
+                data: costSorted.map(d => d.cost),
+                backgroundColor: costSorted.map(d => d.cost <= 20 ? '#f85149' : d.cost <= 40 ? '#d29922' : d.cost <= 55 ? '#58a6ff' : '#6e7681'),
+                borderRadius: 4
+            }]
+        },
+        options: {
+            plugins: {
+                legend: { display: false },
+                annotation: {
+                    annotations: {
+                        brentLine: {
+                            type: 'line', yMin: 103, yMax: 103,
+                            borderColor: '#f0b429', borderWidth: 2, borderDash: [6, 3],
+                            label: { display: true, content: 'Brent ~$103', position: 'end', backgroundColor: 'rgba(240,180,41,0.8)' }
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { maxRotation: 45, minRotation: 45 } },
+                y: { title: { display: true, text: '$/bbl (full-cycle breakeven)' }, grid: { color: '#21262d' }, max: 110 }
+            }
+        }
+    });
+
+    // D3 Map
+    renderD3Map('supplyMap', 'supplyTooltip', (world, svg, projection, tooltip) => {
+        oilProducers.forEach(p => {
+            const [x, y] = projection([p.lon, p.lat]);
+            if (x && y) {
+                svg.append('circle')
+                    .attr('cx', x).attr('cy', y)
+                    .attr('r', Math.sqrt(p.prod) * 5)
+                    .attr('fill', p.color)
+                    .attr('fill-opacity', 0.6)
+                    .attr('stroke', p.color)
+                    .attr('stroke-width', 1.5)
+                    .on('mouseenter', (e) => {
+                        tooltip.innerHTML = `<strong>${p.name}</strong><br>Production: ${p.prod} mb/d<br>Reserves: ${p.reserves}B bbl<br>Breakeven: $${p.breakeven}/bbl<br>Risk: ${p.risk.toUpperCase()}`;
+                        tooltip.classList.add('visible');
+                    })
+                    .on('mousemove', (e) => {
+                        const rect = svg.node().closest('.map-container').getBoundingClientRect();
+                        tooltip.style.left = (e.clientX - rect.left + 12) + 'px';
+                        tooltip.style.top = (e.clientY - rect.top - 10) + 'px';
+                    })
+                    .on('mouseleave', () => tooltip.classList.remove('visible'));
+            }
+        });
+    });
+}
+
+// ==================== TAB 3: DEMAND ====================
+function renderDemandTab() {
+    demandRendered = true;
+
+    const sorted = [...oilConsumers].sort((a, b) => b.consumption - a.consumption);
+    new Chart(document.getElementById('consumersChart'), {
+        type: 'bar',
+        data: {
+            labels: sorted.map(c => c.name),
+            datasets: [{
+                data: sorted.map(c => c.consumption),
+                backgroundColor: '#f0b429',
+                borderRadius: 4
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { title: { display: true, text: 'mb/d' }, grid: { color: '#21262d' } },
+                y: { grid: { display: false } }
+            }
+        }
+    });
+
+    new Chart(document.getElementById('sectorChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Transport (56%)', 'Industry (26%)', 'Petrochemicals (14%)', 'Power Gen (4%)'],
+            datasets: [{
+                data: [56, 26, 14, 4],
+                backgroundColor: ['#f0b429', '#58a6ff', '#2dd4bf', '#6e7681'],
+                borderWidth: 0
+            }]
+        },
+        options: { plugins: { legend: { position: 'bottom' } }, cutout: '60%' }
+    });
+
+    // LNG exports
+    new Chart(document.getElementById('lngExportChart'), {
+        type: 'bar',
+        data: {
+            labels: ['Australia', 'Qatar', 'United States', 'Russia', 'Malaysia', 'Indonesia', 'Nigeria', 'Algeria'],
+            datasets: [{
+                data: [80, 77, 75, 30, 27, 18, 15, 12],
+                backgroundColor: ['#2dd4bf', '#f85149', '#58a6ff', '#d29922', '#2dd4bf', '#2dd4bf', '#d29922', '#d29922'],
+                borderRadius: 4
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { title: { display: true, text: 'Mtpa' }, grid: { color: '#21262d' } },
+                y: { grid: { display: false } }
+            }
+        }
+    });
+
+    // LNG prices
+    new Chart(document.getElementById('lngPriceChart'), {
+        type: 'line',
+        data: {
+            labels: ['Jan 24', 'Apr 24', 'Jul 24', 'Oct 24', 'Jan 25', 'Apr 25', 'Jul 25', 'Oct 25', 'Jan 26', 'Mar 26'],
+            datasets: [
+                { label: 'JKM (Asia)', data: [12, 10, 11, 13, 14, 12, 11, 14, 18, 25], borderColor: '#f0b429', backgroundColor: 'rgba(240,180,41,0.1)', fill: true, tension: 0.4 },
+                { label: 'TTF (Europe)', data: [10, 8, 9, 11, 12, 10, 9, 12, 15, 22], borderColor: '#58a6ff', fill: false, tension: 0.4 },
+                { label: 'Henry Hub (US)', data: [3.2, 2.0, 2.2, 2.8, 3.0, 2.5, 2.2, 3.0, 3.5, 4.0], borderColor: '#3fb950', fill: false, tension: 0.4 }
+            ]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                x: { grid: { color: '#21262d' } },
+                y: { title: { display: true, text: '$/MMBtu' }, grid: { color: '#21262d' } }
+            }
+        }
+    });
+
+    // Trade flow map
+    renderD3Map('tradeFlowMap', 'tradeTooltip', (world, svg, projection, tooltip) => {
+        tradeRoutes.forEach(r => {
+            const [x1, y1] = projection(r.from);
+            const [x2, y2] = projection(r.to);
+            if (x1 && y1 && x2 && y2) {
+                const midX = (x1 + x2) / 2;
+                const midY = (y1 + y2) / 2 - 30;
+                const path = svg.append('path')
+                    .attr('d', `M${x1},${y1} Q${midX},${midY} ${x2},${y2}`)
+                    .attr('fill', 'none')
+                    .attr('stroke', r.color)
+                    .attr('stroke-width', Math.max(1, r.vol * 0.5))
+                    .attr('stroke-opacity', 0.7);
+                if (r.hormuz) path.attr('class', 'trade-route-animated');
+                if (r.lng) path.attr('stroke-dasharray', '2 3');
+
+                // Hit area
+                svg.append('path')
+                    .attr('d', `M${x1},${y1} Q${midX},${midY} ${x2},${y2}`)
+                    .attr('fill', 'none')
+                    .attr('stroke', 'transparent')
+                    .attr('stroke-width', 12)
+                    .on('mouseenter', (e) => {
+                        tooltip.innerHTML = `<strong>${r.label}</strong><br>${r.lng ? 'LNG: ' : ''}${r.vol} ${r.lng ? 'Mtpa' : 'mb/d'}<br>${r.hormuz ? '<span style="color:#f85149">⚠ Hormuz-dependent</span>' : '<span style="color:#3fb950">✓ Non-Hormuz</span>'}`;
+                        tooltip.classList.add('visible');
+                    })
+                    .on('mousemove', (e) => {
+                        const rect = svg.node().closest('.map-container').getBoundingClientRect();
+                        tooltip.style.left = (e.clientX - rect.left + 12) + 'px';
+                        tooltip.style.top = (e.clientY - rect.top - 10) + 'px';
+                    })
+                    .on('mouseleave', () => tooltip.classList.remove('visible'));
+            }
+        });
+
+        // Chokepoints
+        chokepoints.forEach(cp => {
+            const [x, y] = projection([cp.lon, cp.lat]);
+            if (x && y) {
+                svg.append('circle').attr('cx', x).attr('cy', y).attr('r', 6).attr('fill', '#f85149').attr('fill-opacity', 0.8).attr('stroke', '#f85149').attr('stroke-width', 2);
+                svg.append('text').attr('x', x + 10).attr('y', y + 4).text(cp.name).attr('fill', '#e6edf3').attr('font-size', '9px').attr('font-weight', '600');
+            }
+        });
+    });
+}
+
+// ==================== TAB 4: HORMUZ ====================
+function renderHormuzTab() {
+    hormuzRendered = true;
+
+    new Chart(document.getElementById('rebuildCapexChart'), {
+        type: 'bar',
+        data: {
+            labels: ['LNG Reconstruction', 'Hormuz Bypass Infra', 'Oil Terminal Repair', 'Pipeline Networks', 'Port & Marine'],
+            datasets: [
+                { label: 'Low Estimate ($B)', data: [40, 25, 10, 5, 10], backgroundColor: 'rgba(240,180,41,0.5)', borderRadius: 4 },
+                { label: 'High Estimate ($B)', data: [60, 50, 40, 30, 20], backgroundColor: 'rgba(248,81,73,0.5)', borderRadius: 4 }
+            ]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                x: { grid: { display: false } },
+                y: { title: { display: true, text: '$B' }, grid: { color: '#21262d' } }
+            }
+        }
+    });
+}
+
+// ==================== TAB 5: REGIONS ====================
+function renderRegionsTab() {
+    regionsRendered = true;
+
+    // Region cards
+    const container = document.getElementById('regionCards');
+    container.innerHTML = beneficiaryRegions.map((r, i) => `
+        <div class="region-card" onclick="this.classList.toggle('expanded')">
+            <div class="region-header">
+                <div class="rh-left">
+                    <div>
+                        <div class="rh-name">${r.name}</div>
+                        <div class="rh-type" style="color:${r.color}">${r.type}</div>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:16px;">
+                    <div class="rh-prod">${r.prod}</div>
+                    <div class="rh-arrow">▼</div>
+                </div>
+            </div>
+            <div class="region-body">
+                <div class="rb-grid">
+                    <div><div class="rb-item-label">2030 Target</div><div class="rb-item-value" style="color:${r.color}">${r.target}</div></div>
+                    <div><div class="rb-item-label">Breakeven</div><div class="rb-item-value">${r.breakeven}</div></div>
+                    <div><div class="rb-item-label">Capex Pipeline</div><div class="rb-item-value">${r.capex}</div></div>
+                    <div><div class="rb-item-label">Key Operators</div><div class="rb-item-value" style="font-size:12px;">${r.operators}</div></div>
+                </div>
+                <div class="rb-text"><strong>Thesis:</strong> ${r.thesis}</div>
+                <div class="rb-text mt-12"><strong>Key OFS:</strong> ${r.ofs}</div>
+                <div class="rb-text mt-12"><strong>Risks:</strong> ${r.risks}</div>
+            </div>
+        </div>
+    `).join('');
+
+    // Region growth chart
+    new Chart(document.getElementById('regionGrowthChart'), {
+        type: 'bar',
+        data: {
+            labels: beneficiaryRegions.map(r => r.name.split('(')[0].trim()),
+            datasets: [
+                { label: '2024', data: beneficiaryRegions.map(r => r.prod2024), backgroundColor: '#6e7681', borderRadius: 4 },
+                { label: '2027E', data: beneficiaryRegions.map(r => r.prod2027), backgroundColor: '#f0b429', borderRadius: 4 },
+                { label: '2030E', data: beneficiaryRegions.map(r => r.prod2030), backgroundColor: '#3fb950', borderRadius: 4 }
+            ]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                x: { grid: { display: false }, ticks: { maxRotation: 45, minRotation: 45 } },
+                y: { title: { display: true, text: 'mb/d equivalent' }, grid: { color: '#21262d' } }
+            }
+        }
+    });
+
+    // Region table
+    const tbody = document.getElementById('regionTableBody');
+    tbody.innerHTML = beneficiaryRegions.map(r => `
+        <tr>
+            <td>${r.name}</td>
+            <td><span style="color:${r.color}">${r.type}</span></td>
+            <td>${r.prod}</td>
+            <td>${r.target}</td>
+            <td>${r.breakeven}</td>
+            <td>${r.capex}</td>
+            <td style="font-size:11px;">${r.ofs}</td>
+        </tr>
+    `).join('');
+}
+
+// ==================== TAB 6: OIL SERVICES ====================
+function renderOfsTab() {
+    ofsRendered = true;
+
+    // Company table
+    const tbody = document.getElementById('ofsTableBody');
+    function renderOfsTable(data) {
+        tbody.innerHTML = data.map(c => {
+            const tierClass = c.tier === 'short' ? 'tier-short' : c.tier === 'medium' ? 'tier-medium' : 'tier-long';
+            const tierLabel = c.tier === 'short' ? 'Short' : c.tier === 'medium' ? 'Medium' : 'Long';
+            const hsColor = c.hormuz >= 9 ? '#f85149' : c.hormuz >= 7 ? '#f0b429' : '#3fb950';
+            return `<tr>
+                <td>${c.rank}</td>
+                <td><strong>${c.company}</strong></td>
+                <td style="color:var(--text-secondary);">${c.ticker}</td>
+                <td>${c.segment}</td>
+                <td>${c.me}%</td>
+                <td>${c.na}%</td>
+                <td>${c.evRev}x</td>
+                <td>${c.pe}x</td>
+                <td>${c.div}%</td>
+                <td><span class="hormuz-score" style="background:${hsColor}20; color:${hsColor}">${c.hormuz}</span></td>
+                <td><span class="tier-badge ${tierClass}">${tierLabel}</span></td>
+            </tr>`;
+        }).join('');
+    }
+    renderOfsTable(ofsCompanies);
+
+    // Sortable table headers
+    document.querySelectorAll('#ofsTable th[data-col]').forEach(th => {
+        th.addEventListener('click', () => {
+            const col = th.dataset.col;
+            const isAsc = th.classList.contains('sort-asc');
+            document.querySelectorAll('#ofsTable th').forEach(h => h.classList.remove('sort-asc', 'sort-desc'));
+            th.classList.add(isAsc ? 'sort-desc' : 'sort-asc');
+            const dir = isAsc ? -1 : 1;
+            const sorted = [...ofsCompanies].sort((a, b) => {
+                let va, vb;
+                switch(col) {
+                    case 'rank': va = a.rank; vb = b.rank; break;
+                    case 'company': return dir * a.company.localeCompare(b.company);
+                    case 'ticker': return dir * a.ticker.localeCompare(b.ticker);
+                    case 'segment': return dir * a.segment.localeCompare(b.segment);
+                    case 'me': va = a.me; vb = b.me; break;
+                    case 'na': va = a.na; vb = b.na; break;
+                    case 'evrev': va = a.evRev; vb = b.evRev; break;
+                    case 'pe': va = a.pe; vb = b.pe; break;
+                    case 'div': va = a.div; vb = b.div; break;
+                    case 'hormuz': va = a.hormuz; vb = b.hormuz; break;
+                    case 'tier': return dir * a.tier.localeCompare(b.tier);
+                    default: va = 0; vb = 0;
+                }
+                return dir * (va - vb);
+            });
+            renderOfsTable(sorted);
+        });
+    });
+
+    // Market share chart
+    new Chart(document.getElementById('marketShareChart'), {
+        type: 'bar',
+        data: {
+            labels: ['US', 'Asian', 'European', 'Regional', 'Other'],
+            datasets: [
+                { label: '2021', data: [37.6, 20.6, 14.8, 11.1, 15.9], backgroundColor: 'rgba(110,118,129,0.6)', borderRadius: 4 },
+                { label: '2025', data: [31.6, 25.6, 18.8, 14.8, 9.2], backgroundColor: 'rgba(240,180,41,0.7)', borderRadius: 4 }
+            ]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                x: { grid: { display: false } },
+                y: { title: { display: true, text: 'Market Share (%)' }, grid: { color: '#21262d' } }
+            }
+        }
+    });
+
+    // Market growth
+    new Chart(document.getElementById('marketGrowthChart'), {
+        type: 'line',
+        data: {
+            labels: ['2021', '2022', '2023', '2024', '2025'],
+            datasets: [{
+                label: 'Total ME OFS Market ($B)',
+                data: [66.4, 76.7, 92.1, 107.9, 111.0],
+                borderColor: '#f0b429',
+                backgroundColor: 'rgba(240,180,41,0.1)',
+                fill: true, tension: 0.4
+            }]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                x: { grid: { color: '#21262d' } },
+                y: { title: { display: true, text: '$B' }, grid: { color: '#21262d' } }
+            }
+        }
+    });
+
+    // Valuation scatter (bubble chart)
+    new Chart(document.getElementById('valuationScatter'), {
+        type: 'bubble',
+        data: {
+            datasets: ofsCompanies.map(c => ({
+                label: c.company,
+                data: [{ x: c.evRev, y: c.me, r: Math.sqrt(c.mcap) * 2.5 }],
+                backgroundColor: c.tier === 'short' ? 'rgba(63,185,80,0.5)' : c.tier === 'medium' ? 'rgba(240,180,41,0.5)' : 'rgba(88,166,255,0.5)',
+                borderColor: c.tier === 'short' ? '#3fb950' : c.tier === 'medium' ? '#f0b429' : '#58a6ff',
+                borderWidth: 1.5
+            }))
+        },
+        options: {
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => {
+                            const c = ofsCompanies[ctx.datasetIndex];
+                            return `${c.company}: EV/Rev ${c.evRev}x, ME ${c.me}%, MCap $${c.mcap}B`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { title: { display: true, text: 'EV / Revenue' }, grid: { color: '#21262d' } },
+                y: { title: { display: true, text: 'ME Exposure (%)' }, grid: { color: '#21262d' } }
+            }
+        }
+    });
+
+    // OFS HQ Map
+    renderD3Map('ofsMap', 'ofsTooltip', (world, svg, projection, tooltip) => {
+        ofsCompanies.forEach(c => {
+            const [x, y] = projection([c.lon, c.lat]);
+            if (x && y) {
+                const color = c.tier === 'short' ? '#3fb950' : c.tier === 'medium' ? '#f0b429' : '#58a6ff';
+                svg.append('circle')
+                    .attr('cx', x + (Math.random() - 0.5) * 8)
+                    .attr('cy', y + (Math.random() - 0.5) * 8)
+                    .attr('r', 5).attr('fill', color).attr('fill-opacity', 0.8)
+                    .attr('stroke', '#e6edf3').attr('stroke-width', 1)
+                    .on('mouseenter', (e) => {
+                        tooltip.innerHTML = `<strong>${c.company}</strong> (${c.ticker})<br>${c.segment} · ${c.tier.charAt(0).toUpperCase() + c.tier.slice(1)}-term<br>ME: ${c.me}% · NA: ${c.na}%`;
+                        tooltip.classList.add('visible');
+                    })
+                    .on('mousemove', (e) => {
+                        const rect = svg.node().closest('.map-container').getBoundingClientRect();
+                        tooltip.style.left = (e.clientX - rect.left + 12) + 'px';
+                        tooltip.style.top = (e.clientY - rect.top - 10) + 'px';
+                    })
+                    .on('mouseleave', () => tooltip.classList.remove('visible'));
+            }
+        });
+    });
+}
+
+// ==================== TAB 7: SUPER-CYCLE ====================
+function renderSupercycleTab() {
+    supercycleRendered = true;
+
+    // Oil price history
+    new Chart(document.getElementById('oilPriceHistoryChart'), {
+        type: 'line',
+        data: {
+            labels: oilPriceHistory.years,
+            datasets: [{
+                label: 'Oil Price ($/bbl)',
+                data: oilPriceHistory.prices,
+                borderColor: '#f0b429',
+                backgroundColor: 'rgba(240,180,41,0.1)',
+                fill: true, tension: 0.3, pointRadius: 3
+            }]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                x: { grid: { color: '#21262d' } },
+                y: { title: { display: true, text: '$/bbl (nominal)' }, grid: { color: '#21262d' } }
+            }
+        }
+    });
+
+    // E&P capex history
+    new Chart(document.getElementById('capexHistoryChart'), {
+        type: 'line',
+        data: {
+            labels: capexHistory.years,
+            datasets: [{
+                label: 'Global E&P Capex ($B)',
+                data: capexHistory.capex,
+                borderColor: '#58a6ff',
+                backgroundColor: 'rgba(88,166,255,0.1)',
+                fill: true, tension: 0.3, pointRadius: 3
+            }]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                x: { grid: { color: '#21262d' } },
+                y: { title: { display: true, text: '$B (nominal)' }, grid: { color: '#21262d' } }
+            }
+        }
+    });
+
+    // SLB case study
+    new Chart(document.getElementById('slbCaseStudyChart'), {
+        type: 'line',
+        data: {
+            labels: slbData.years,
+            datasets: [
+                { label: 'Revenue ($B)', data: slbData.revenue, borderColor: '#f0b429', backgroundColor: 'rgba(240,180,41,0.1)', fill: true, tension: 0.3, yAxisID: 'y' },
+                { label: 'Market Cap ($B)', data: slbData.marketCap, borderColor: '#3fb950', fill: false, tension: 0.3, yAxisID: 'y' },
+                { label: 'EV/Revenue', data: slbData.evRev, borderColor: '#bc8cff', fill: false, tension: 0.3, borderDash: [5, 3], yAxisID: 'y1' }
+            ]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                x: { grid: { color: '#21262d' } },
+                y: { title: { display: true, text: '$B' }, grid: { color: '#21262d' }, position: 'left' },
+                y1: { title: { display: true, text: 'EV/Revenue (x)' }, grid: { display: false }, position: 'right', min: 0, max: 6 }
+            }
+        }
+    });
+
+    // Depletion rates
+    new Chart(document.getElementById('depletionChart'), {
+        type: 'line',
+        data: {
+            labels: ['1990', '1995', '2000', '2005', '2010', '2015', '2020', '2025'],
+            datasets: [
+                { label: 'Oil Decline Rate (%)', data: [4.8, 4.9, 5.0, 5.2, 5.3, 5.5, 5.6, 5.7], borderColor: '#f0b429', fill: false, tension: 0.3 },
+                { label: 'Gas Decline Rate (%)', data: [6.0, 6.1, 6.2, 6.3, 6.4, 6.5, 6.7, 6.8], borderColor: '#4ecdc4', fill: false, tension: 0.3 }
+            ]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                x: { grid: { color: '#21262d' } },
+                y: { title: { display: true, text: 'Observed Decline Rate (%)' }, grid: { color: '#21262d' }, min: 4, max: 7.5 }
+            }
+        }
+    });
+
+    // Scenario comparison
+    new Chart(document.getElementById('scenarioChart'), {
+        type: 'bar',
+        data: {
+            labels: ['Oil Price ($/bbl)', 'NA Rig Change (%)', 'OFS EV/Revenue (x)', 'Sector Upside (%)'],
+            datasets: [
+                { label: 'Bear', data: [75, 0, 1.3, -20], backgroundColor: 'rgba(248,81,73,0.5)', borderRadius: 4 },
+                { label: 'Base', data: [100, 10, 2.2, 30], backgroundColor: 'rgba(210,153,34,0.5)', borderRadius: 4 },
+                { label: 'Bull', data: [125, 25, 3.2, 80], backgroundColor: 'rgba(63,185,80,0.5)', borderRadius: 4 }
+            ]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                x: { grid: { display: false } },
+                y: { grid: { color: '#21262d' } }
+            }
+        }
+    });
+
+    // Supply/demand waterfall
+    const wfData = [
+        { label: 'Global Oil Production', value: 102, type: 'total' },
+        { label: 'Hormuz Disruption', value: -4, type: 'remove' },
+        { label: 'Natural Depletion (5.7%)', value: -5.8, type: 'remove' },
+        { label: 'Russian Sanctions', value: -1, type: 'remove' },
+        { label: '= Available Supply', value: 91.2, type: 'subtotal' },
+        { label: 'Global Oil Demand', value: 103, type: 'total' },
+        { label: 'China/India Growth', value: 1.5, type: 'add' },
+        { label: 'SPR Refill', value: 0.5, type: 'add' },
+        { label: '= Total Demand', value: 105, type: 'subtotal' }
+    ];
+    const maxVal = 110;
+    const wfContainer = document.getElementById('supplyDemandWaterfall');
+    wfContainer.innerHTML = wfData.map(d => {
+        const pct = Math.abs(d.value) / maxVal * 100;
+        let left = 0;
+        if (d.type === 'remove') left = (d.value + maxVal) / maxVal * 50;
+        if (d.type === 'add') left = 0;
+        const sign = d.value > 0 ? '+' : '';
+        return `<div class="wf-row">
+            <div class="wf-label">${d.label}</div>
+            <div class="wf-bar-container">
+                <div class="wf-bar ${d.type}" style="width:${pct}%; left:0;">${Math.abs(d.value)}</div>
+            </div>
+            <div class="wf-value" style="color:${d.type === 'remove' ? 'var(--accent-red)' : d.type === 'add' ? 'var(--accent-green)' : 'var(--text-primary)'}">${d.value > 0 && d.type !== 'total' && d.type !== 'subtotal' ? '+' : ''}${d.value} mb/d</div>
+        </div>`;
+    }).join('');
+}
+
+// ==================== TAB 8: FRAMEWORK ====================
+function renderFrameworkTab() {
+    frameworkRendered = true;
+
+    // Risk/reward scatter
+    new Chart(document.getElementById('riskRewardChart'), {
+        type: 'bubble',
+        data: {
+            datasets: ofsCompanies.map(c => ({
+                label: c.company,
+                data: [{ x: c.me, y: c.hormuz, r: Math.sqrt(c.mcap) * 2 }],
+                backgroundColor: c.tier === 'short' ? 'rgba(63,185,80,0.5)' : c.tier === 'medium' ? 'rgba(240,180,41,0.5)' : 'rgba(88,166,255,0.5)',
+                borderColor: c.tier === 'short' ? '#3fb950' : c.tier === 'medium' ? '#f0b429' : '#58a6ff',
+                borderWidth: 1.5
+            }))
+        },
+        options: {
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => {
+                            const c = ofsCompanies[ctx.datasetIndex];
+                            return `${c.company}: ME ${c.me}%, Score ${c.hormuz}, MCap $${c.mcap}B`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { title: { display: true, text: 'ME Exposure (%) — Higher = More Near-Term Risk' }, grid: { color: '#21262d' } },
+                y: { title: { display: true, text: 'Hormuz Score (1-10) — Higher = More Upside' }, grid: { color: '#21262d' }, min: 4, max: 10.5 }
+            }
+        }
+    });
+
+    // Portfolio allocation
+    new Chart(document.getElementById('portfolioChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Short-Term (30%)', 'Medium-Term (40%)', 'Long-Term (20%)', 'Optionality (10%)'],
+            datasets: [{
+                data: [30, 40, 20, 10],
+                backgroundColor: ['#3fb950', '#f0b429', '#58a6ff', '#bc8cff'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            cutout: '55%'
+        }
+    });
+}
+
+// ==================== D3 MAP HELPER ====================
+function renderD3Map(containerId, tooltipId, callback) {
+    const container = document.getElementById(containerId);
+    const tooltip = document.getElementById(tooltipId);
+    const width = container.parentElement.clientWidth - 40;
+    const height = container.parentElement.clientHeight - 40;
+
+    const svg = d3.select(`#${containerId}`)
+        .append('svg')
+        .attr('width', width)
+        .attr('height', height);
+
+    const projection = d3.geoNaturalEarth1()
+        .scale(width / 5.5)
+        .translate([width / 2, height / 2]);
+
+    const path = d3.geoPath().projection(projection);
+
+    mapPromise.then(world => {
+        const countries = topojson.feature(world, world.objects.countries);
+        svg.selectAll('path.country')
+            .data(countries.features)
+            .enter().append('path')
+            .attr('class', 'country')
+            .attr('d', path)
+            .attr('fill', '#161b22')
+            .attr('stroke', '#30363d')
+            .attr('stroke-width', 0.5);
+
+        callback(world, svg, projection, tooltip);
+    });
+}
+
+// ==================== SORTABLE TABLES (REGION) ====================
+document.querySelectorAll('#regionTable th[data-col]').forEach(th => {
+    th.addEventListener('click', () => {
+        // Simple sort toggle - region table is static so minimal sort needed
+        const isAsc = th.classList.contains('sort-asc');
+        document.querySelectorAll('#regionTable th').forEach(h => h.classList.remove('sort-asc', 'sort-desc'));
+        th.classList.add(isAsc ? 'sort-desc' : 'sort-asc');
+    });
+});
+
+// ==================== TAB 9: VIRIDIEN DEEP DIVE ====================
+function renderViridienTab() {
+    viridienRendered = true;
+
+    const viriYears = ['2022','2023','2024','2025E','2026E','2027E','2028E','2029E'];
+    const viriGeo   = [283, 335, 403, 444, 452, 475, 495, 515];
+    const viriED    = [375, 337, 383, 406, 320, 380, 410, 430];
+    const viriSMO   = [269, 453, 330, 315, 334, 344, 360, 370];
+
+    const viriGeoEBITDA  = [110, 138, 172, 195, 198, 215, 226, 238];
+    const viriEDEBITDA   = [220, 190, 218, 240, 185, 223, 245, 258];
+    const viriSMOEBITDA  = [65, 72, 65, 116, 99, 105, 115, 124];
+
+    const viriNetDebt = [951, 974, 921, 888, 788, 686, 558, 413];
+    const viriFCF     = [-28, 92, 67, 66, 100, 102, 128, 145];
+    const viriEPS     = [1.72, 2.33, 7.12, 9.89, 6.82, 13.23, 15.46, 16.30];
+
+    const evEbitdaYears = ['2019','2020','2021','2022','2023','2024','2025E','2026E','2027E','2028E'];
+    const evEbitdaHist  = [2.84, 4.95, 4.93, 4.03, 3.79, 3.05, null, null, null, null];
+    const evEbitdaFwd   = [null, null, null, null, null, 3.05, 3.47, 3.76, 3.15, 2.70];
+
+    // CHART 1: Revenue by segment
+    new Chart(document.getElementById('viriRevenueChart'), {
+        type: 'bar',
+        data: {
+            labels: viriYears,
+            datasets: [
+                { label: 'Geoscience', data: viriGeo, backgroundColor: '#bc8cff', stack: 'rev' },
+                { label: 'Earth Data', data: viriED, backgroundColor: '#58a6ff', stack: 'rev' },
+                { label: 'SMO', data: viriSMO, backgroundColor: '#2dd4bf', stack: 'rev' }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#8b949e' } } },
+            scales: {
+                x: { stacked: true, grid: { color: '#21262d' }, ticks: { color: '#8b949e' } },
+                y: { stacked: true, grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => '$' + v + 'M' } }
+            }
+        }
+    });
+
+    // CHART 2: EBITDA by segment
+    new Chart(document.getElementById('viriEbitdaChart'), {
+        type: 'bar',
+        data: {
+            labels: viriYears,
+            datasets: [
+                { label: 'Geoscience', data: viriGeoEBITDA, backgroundColor: '#bc8cff', stack: 'ebitda' },
+                { label: 'Earth Data', data: viriEDEBITDA, backgroundColor: '#58a6ff', stack: 'ebitda' },
+                { label: 'SMO', data: viriSMOEBITDA, backgroundColor: '#2dd4bf', stack: 'ebitda' }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#8b949e' } } },
+            scales: {
+                x: { stacked: true, grid: { color: '#21262d' }, ticks: { color: '#8b949e' } },
+                y: { stacked: true, grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => '$' + v + 'M' } }
+            }
+        }
+    });
+
+    // CHART 3: Net Debt reduction
+    new Chart(document.getElementById('viriDebtChart'), {
+        type: 'line',
+        data: {
+            labels: viriYears,
+            datasets: [{
+                label: 'Net Debt ($M, post-IFRS16)',
+                data: viriNetDebt,
+                borderColor: '#f85149',
+                backgroundColor: 'rgba(248,81,73,0.1)',
+                fill: true, tension: 0.3,
+                pointBackgroundColor: '#f85149'
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#8b949e' } } },
+            scales: {
+                x: { grid: { color: '#21262d' }, ticks: { color: '#8b949e' } },
+                y: { grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => '$' + v + 'M' } }
+            }
+        }
+    });
+
+    // CHART 4: FCF & EPS dual axis
+    new Chart(document.getElementById('viriFcfChart'), {
+        type: 'bar',
+        data: {
+            labels: viriYears,
+            datasets: [
+                {
+                    label: 'Free Cash Flow ($M)',
+                    data: viriFCF,
+                    backgroundColor: viriFCF.map(v => v >= 0 ? 'rgba(63,185,80,0.7)' : 'rgba(248,81,73,0.7)'),
+                    yAxisID: 'yFcf'
+                },
+                {
+                    label: 'EPS ($)',
+                    data: viriEPS,
+                    type: 'line',
+                    borderColor: '#f0b429',
+                    backgroundColor: 'rgba(240,180,41,0.0)',
+                    tension: 0.3,
+                    pointBackgroundColor: '#f0b429',
+                    pointRadius: 4,
+                    yAxisID: 'yEps'
+                }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#8b949e' } } },
+            scales: {
+                x: { grid: { color: '#21262d' }, ticks: { color: '#8b949e' } },
+                yFcf: { position: 'left', grid: { color: '#21262d' }, ticks: { color: '#3fb950', callback: v => '$' + v + 'M' } },
+                yEps: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: '#f0b429', callback: v => '$' + v } }
+            }
+        }
+    });
+
+    // CHART 5: Sum-of-Parts bar
+    const sopVals   = [2150, 1561, 630, 800, -686, 4455];
+    const sopLabels = ['Geoscience (10x)', 'Earth Data (7x)', 'SMO (6x)', 'Sercel (8x est.)', 'Less Net Debt', 'Equity Value'];
+    const sopColors = ['#bc8cff','#58a6ff','#2dd4bf','#f0b429','#f85149','#3fb950'];
+    new Chart(document.getElementById('viriSopChart'), {
+        type: 'bar',
+        data: {
+            labels: sopLabels,
+            datasets: [{
+                label: 'Value ($M)',
+                data: sopVals,
+                backgroundColor: sopColors,
+                borderRadius: 4
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: { callbacks: { label: ctx => '$' + Math.abs(ctx.parsed.y).toLocaleString() + 'M' } }
+            },
+            scales: {
+                x: { grid: { color: '#21262d' }, ticks: { color: '#8b949e', font: { size: 11 } } },
+                y: { grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => '$' + (v/1000).toFixed(1) + 'B' } }
+            }
+        }
+    });
+
+    // CHART 6: EV/EBITDA history vs forward
+    new Chart(document.getElementById('viriMultipleChart'), {
+        type: 'line',
+        data: {
+            labels: evEbitdaYears,
+            datasets: [
+                {
+                    label: 'Historical EV/EBITDA',
+                    data: evEbitdaHist,
+                    borderColor: '#58a6ff',
+                    backgroundColor: 'rgba(88,166,255,0.1)',
+                    fill: true, tension: 0.3,
+                    pointBackgroundColor: '#58a6ff',
+                    spanGaps: false
+                },
+                {
+                    label: 'Forward EV/EBITDA (est.)',
+                    data: evEbitdaFwd,
+                    borderColor: '#bc8cff',
+                    borderDash: [5, 5],
+                    backgroundColor: 'rgba(188,140,255,0.05)',
+                    fill: true, tension: 0.3,
+                    pointBackgroundColor: '#bc8cff',
+                    spanGaps: false
+                },
+                {
+                    label: 'Hist. Avg 3.87x',
+                    data: evEbitdaYears.map(() => 3.87),
+                    borderColor: '#d29922',
+                    borderDash: [4, 4],
+                    pointRadius: 0,
+                    fill: false
+                }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#8b949e' } } },
+            scales: {
+                x: { grid: { color: '#21262d' }, ticks: { color: '#8b949e' } },
+                y: { grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => v.toFixed(1) + 'x' }, min: 0, max: 7 }
+            }
+        }
+    });
+
+    // SOP WATERFALL HTML
+    const wf = document.getElementById('viriSopWaterfall');
+    if (wf) {
+        const rows = [
+            { label: 'Geoscience EBITDA FY27E $215M × 10x', value: 2150, type: 'add' },
+            { label: 'Earth Data EBITDA FY27E $223M × 7x', value: 1561, type: 'add' },
+            { label: 'SMO EBITDA FY27E $105M × 6x', value: 630, type: 'add' },
+            { label: 'Sercel disposal (est. 8x EBITDA)', value: 800, type: 'add' },
+            { label: '= Enterprise Value', value: 5141, type: 'total' },
+            { label: 'Less: Net Debt (FY27E est.)', value: 686, type: 'remove' },
+            { label: '= Equity Value (~93M shares)', value: 4455, type: 'subtotal' }
+        ];
+        const maxVal = 5141;
+        wf.innerHTML = rows.map(r => {
+            const pct = Math.round((r.value / maxVal) * 100);
+            const color = r.type === 'add' ? 'var(--accent-teal)'
+                        : r.type === 'remove' ? 'var(--accent-red)'
+                        : r.type === 'total' ? 'var(--accent-blue)'
+                        : 'var(--accent-gold)';
+            const sign = r.type === 'remove' ? '-' : r.type === 'add' ? '+' : '=';
+            return '<div style="margin-bottom:10px;">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
+                '<span style="font-size:13px;color:var(--text-secondary)">' + r.label + '</span>' +
+                '<span style="font-weight:700;color:' + color + '">' + sign + '$' + r.value.toLocaleString() + 'M</span>' +
+                '</div>' +
+                '<div style="height:8px;background:var(--bg-tertiary);border-radius:4px;overflow:hidden;">' +
+                '<div style="height:100%;width:' + pct + '%;background:' + color + ';border-radius:4px;"></div>' +
+                '</div></div>';
+        }).join('');
+    }
+}
+
+</script>
+
+</body>
+</html>
